@@ -37,6 +37,10 @@ def create_app(config_name="development"):
     def money(value):
         return f"{value:.2f}".replace(".", ",")
 
+    @app.template_filter("rate")
+    def rate(value):
+        return f"{value:.4f}".replace(".", ",")
+
     @app.template_filter("ro_date")
     def ro_date(value):
         return value.strftime("%d.%m.%Y")

@@ -13,6 +13,8 @@ from sqlalchemy.orm.attributes import set_committed_value
 from ..extensions import db
 from ..models import (
     CURRENCIES,
+    Invoice,
+    InvoiceLine,
     OrderSequence,
     Product,
     PurchaseOrder,
@@ -270,6 +272,15 @@ def update_order(actor, order_id, *, supplier_id, order_date, expected_date, cur
         db.select(ReceiptLine.id).where(ReceiptLine.order_line_id.in_(existing)).limit(1)
     ).first():
         raise BusinessError("O linie care apare într-o recepție nu poate fi scoasă din comandă.")
+    # La fel pentru facturi, inclusiv cele șterse, care rămân în istoric.
+    if existing and db.session.execute(
+        db.select(InvoiceLine.id).where(InvoiceLine.order_line_id.in_(existing)).limit(1)
+    ).first():
+        raise BusinessError("O linie care apare pe o factură nu poate fi scoasă din comandă.")
+    if supplier_id != order.supplier_id and db.session.execute(
+        db.select(Invoice.id).where(Invoice.order_id == order.id).limit(1)
+    ).first():
+        raise BusinessError("Comanda are facturi: furnizorul nu mai poate fi schimbat.")
 
     order.supplier_id = supplier_id
     order.order_date = order_date

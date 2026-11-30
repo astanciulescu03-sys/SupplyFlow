@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">{{ order.number }} <span class="badge text-bg-secondary">{{ order.status_label }}</span></h1>
+  <p>{{ order.supplier.name }}, {{ order.order_date | ro_date }}, {{ order.currency }}</p>
+  <table class="table">
+    <thead><tr><th>Produs</th><th class="text-end">Comandat</th><th class="text-end">Acceptat</th><th class="text-end">Preț unitar</th></tr></thead>
+    <tbody>
+      {% for line in order.lines %}
+        <tr>
+          <td>{{ line.product.sku }} - {{ line.product.name }}</td>
+          <td class="text-end">{{ line.quantity | qty }} {{ line.product.unit }}</td>
+          <td class="text-end">{{ accepted.get(line.id, 0) | qty }}</td>
+          <td class="text-end">{{ line.unit_price | money }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="h5">Recepții</h2>
+  <ul>
+    {% for receipt in receipts %}
+      <li>
+        <a href="{{ url_for('accounting.receipt_detail', receipt_id=receipt.id) }}">Recepția #{{ receipt.id }}</a>,
+        {{ receipt.received_at | local_time }}{% if receipt.cancelled_at %} (anulată){% endif %}
+      </li>
+    {% else %}
+      <li>Nu s-a recepționat nimic.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

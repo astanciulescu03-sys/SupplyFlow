@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Factura {{ invoice.number }} <span class="badge text-bg-secondary">{{ invoice.status_label }}</span></h1>
+    {% if editable %}<a class="btn btn-outline-primary" href="{{ url_for('accounting.edit_invoice', invoice_id=invoice.id) }}">Editează</a>{% endif %}
+  </div>
+
+  <dl class="row">
+    <dt class="col-sm-3">Furnizor</dt><dd class="col-sm-9">{{ invoice.supplier.name }}</dd>
+    <dt class="col-sm-3">Data facturii</dt><dd class="col-sm-9">{{ invoice.invoice_date | ro_date }}</dd>
+    <dt class="col-sm-3">Scadență</dt><dd class="col-sm-9">{{ invoice.due_date | ro_date if invoice.due_date else '-' }}</dd>
+    <dt class="col-sm-3">Comandă</dt>
+    <dd class="col-sm-9">
+      {% if invoice.order %}
+        {% if invoice.status != 'cancelled' %}<a href="{{ url_for('accounting.order_detail', order_id=invoice.order_id) }}">{{ invoice.order.number }}</a>
+        {% else %}{{ invoice.order.number }}{% endif %}
+      {% else %}fără comandă{% endif %}
+    </dd>
+    <dt class="col-sm-3">Curs</dt>
+    <dd class="col-sm-9">
+      {% if invoice.exchange_rate is none %}încă nedisponibil
+      {% elif invoice.currency == 'RON' %}1 (RON)
+      {% else %}{{ invoice.exchange_rate | rate }} RON/{{ invoice.currency }}, din {{ invoice.rate_date | ro_date }}
+        <div class="small text-muted text-break">{{ invoice.rate_source }}</div>{% endif %}
+    </dd>
+    <dt class="col-sm-3">Total în RON</dt><dd class="col-sm-9">{{ invoice.total_ron | money if invoice.total_ron is not none else '-' }}</dd>
+    <dt class="col-sm-3">Introdusă de</dt><dd class="col-sm-9">{{ invoice.created_by.name }}, {{ invoice.created_at | local_time }}</dd>
+  </dl>
+
+  <table class="table">
+    <thead><tr><th>Descriere</th><th>Linie de comandă</th><th class="text-end">Cantitate</th><th class="text-end">Preț</th><th class="text-end">TVA %</th><th class="text-end">Net</th><th class="text-end">TVA</th></tr></thead>
+    <tbody>
+      {% for line in invoice.lines %}
+        <tr>
+          <td>{{ line.description }}</td>
+          <td>{{ line.order_line.product.sku if line.order_line else '-' }}</td>
+          <td class="text-end">{{ line.quantity | qty }}</td>
+          <td class="text-end">{{ line.unit_price | money }}</td>
+          <td class="text-end">{{ line.vat_rate | qty }}</td>
+          <td class="text-end">{{ amounts[line.id][0] | money }}</td>
+          <td class="text-end">{{ amounts[line.id][1] | money }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="table w-auto">
+    <thead><tr><th></th><th class="text-end">Pe factură</th><th class="text-end">Calculat din linii</th></tr></thead>
+    <tbody>
+      {% for label, declared, calculated in [('Total net', invoice.net_total, computed[0]), ('TVA', invoice.vat_total, computed[1]), ('Total', invoice.total, computed[2])] %}
+        <tr class="{{ 'table-warning' if (declared - calculated)|abs > 0.01 }}">
+          <th>{{ label }}</th>
+          <td class="text-end">{{ declared | money }} {{ invoice.currency }}</td>
+          <td class="text-end">{{ calculated | money }} {{ invoice.currency }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if cancel_request %}
+    <div class="alert alert-warning">Cerere de ștergere în așteptare la administrator: {{ cancel_request.reason }}</div>
+  {% elif invoice.status not in ('approved', 'cancelled') %}
+    <h2 class="h5">Factură introdusă greșit?</h2>
+    <form class="d-flex gap-2 col-md-8" method="post" action="{{ url_for('accounting.request_cancel', invoice_id=invoice.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="form-control" name="reason" placeholder="Motiv" maxlength="255" required aria-label="Motivul ștergerii">
+      <button class="btn btn-outline-danger text-nowrap">Cere ștergerea</button>
+    </form>
+  {% endif %}
+{% endblock %}

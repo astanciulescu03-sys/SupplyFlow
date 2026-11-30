@@ -30,9 +30,14 @@
             <a class="nav-link" href="{{ url_for('warehouse.receipts') }}">Recepții</a>
             <a class="nav-link" href="{{ url_for('warehouse.stock') }}">Stoc</a>
           {% endif %}
+          {% if current_user.role == 'accounting' %}
+            <a class="nav-link" href="{{ url_for('accounting.index') }}">Facturi</a>
+            <a class="nav-link" href="{{ url_for('accounting.new_invoice') }}">Factură nouă</a>
+          {% endif %}
           {% if current_user.role == 'admin' %}
             <a class="nav-link" href="{{ url_for('admin.users_list') }}">Utilizatori</a>
             <a class="nav-link" href="{{ url_for('admin.audit_log') }}">Jurnal de audit</a>
+            <a class="nav-link" href="{{ url_for('admin.invoice_requests') }}">Cereri facturi</a>
           {% endif %}
         </div>
         <span class="navbar-text">{{ current_user.name }} ({{ current_user.role_label }})</span>

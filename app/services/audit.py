@@ -35,6 +35,14 @@ ACTION_LABELS = {
     "receipt_line_accepted": "marfă în așteptare acceptată",
     "receipt_line_rejected": "marfă în așteptare respinsă",
     "regularization_created": "comandă de regularizare creată",
+    "invoice_created": "factură introdusă",
+    "invoice_updated": "factură modificată",
+    "invoice_duplicate_refused": "factură dublă refuzată",
+    "invoice_rate_set": "curs adăugat pe factură",
+    "invoice_cancel_requested": "cerere de ștergere factură",
+    "invoice_cancel_approved": "factură ștearsă",
+    "invoice_cancel_refused": "cerere de ștergere refuzată",
+    "rates_imported": "cursuri BNR preluate",
 }
 
 

@@ -7,7 +7,8 @@ from ..extensions import db
 from ..forms import NewPasswordForm, UserForm
 from ..models import AuditLog, User
 from ..security import role_required
-from ..services import audit, users
+from ..services import audit, invoices, users
+from ..services.errors import BusinessError
 from ..timeutils import local_day_range_utc
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -76,6 +77,28 @@ def reset_password(user_id):
             flash("Parola a fost resetată.", "success")
             return redirect(url_for("admin.users_list"))
     return render_template("admin/reset_password.html", form=form, user=user)
+
+
+@bp.get("/cereri-facturi")
+@role_required("admin")
+def invoice_requests():
+    return render_template("admin/invoice_requests.html", requests=invoices.pending_cancel_requests())
+
+
+@bp.post("/cereri-facturi/<int:request_id>")
+@role_required("admin")
+def decide_invoice_request(request_id):
+    decision = request.form.get("decision")
+    if decision not in ("approve", "refuse"):
+        abort(400)
+    try:
+        invoices.decide_cancel(current_user, request_id, decision == "approve")
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash("Factura a fost ștearsă." if decision == "approve" else "Cererea a fost refuzată.", "success")
+    return redirect(url_for("admin.invoice_requests"))
 
 
 def _parse_date(value):

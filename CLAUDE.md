@@ -36,7 +36,7 @@ Aplicație web internă. Cerințe obligatorii:
 | purchasing | furnizori, produse, comenzi, închidere linii, decizii pentru marfă în plus sau necomandată | comenzi, prețuri, recepții, stoc, întârzieri, facturi blocate (citire) |
 | warehouse | înregistrează recepții | comenzi deschise fără prețuri, recepții, stoc |
 | accounting | introduce facturi, aprobă sau respinge | facturi, comenzile și recepțiile legate (citire) |
-| admin | utilizatori | utilizatori, jurnal de audit |
+| admin | utilizatori, cererile de ștergere a facturilor | utilizatori, jurnal de audit, cererile (fără sume) |
 
 ## Reguli de business (presupuneri, de trecut în README)
 
@@ -80,7 +80,14 @@ Aplicație web internă. Cerințe obligatorii:
 - Prețurile unitare sunt fără TVA. Fiecare linie are cota ei de TVA.
 - (furnizor, număr normalizat) este unic în baza de date. Dublura este refuzată la salvare, cu mesaj clar, și încercarea intră în audit.
 - Data facturii nu poate fi în viitor.
-- Stări: pending_rate, blocked, ready, approved, rejected. O factură pending_rate primește și verificările de potrivire, dar nu poate fi aprobată până are curs.
+- Factură greșită: Contabilitatea cere ștergerea cu motiv, adminul aprobă sau refuză. Doar pentru facturi neaprobate. "Ștearsă" înseamnă stare `cancelled`: rândul rămâne, dispare din liste și numărul se eliberează.
+- O factură neaprobată și nerespinsă poate fi editată și apoi se reverifică. Cursul se ia din nou doar dacă se schimbă data sau moneda; totalul în RON urmează totalul editat.
+- Numărul normalizat ignoră literele mari și mici, spațiile și `- / . _`.
+- TVA se calculează și se rotunjește pe fiecare linie. În RON se convertește totalul cu TVA.
+- `PRICE_TOLERANCE` este o sumă pe unitate, în moneda comenzii, în ambele sensuri.
+- O factură `ready` își păstrează cantitatea: una mai veche, deblocată mai târziu, nu i-o ia.
+- O factură fără curs rămâne `pending_rate`, cu problemele afișate. Respingerea cere motiv.
+- Stări: pending_rate, blocked, ready, approved, rejected, cancelled. O factură pending_rate primește și verificările de potrivire, dar nu poate fi aprobată până are curs.
 - Cantitate disponibilă pe linia de comandă = acceptat - cantități din facturile ready și approved. Facturile blocked, rejected și pending_rate nu consumă cantitate. La reverificare, factura curentă nu se numără pe ea însăși. Mai multe linii din aceeași factură pe aceeași linie de comandă se adună.
 - Facturile se reverifică în ordinea introducerii, după fiecare recepție, decizie sau anulare. O factură approved nu se reverifică.
 
@@ -100,7 +107,8 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 - Dacă BNR nu răspunde sau răspunsul e invalid: pending_rate și reîncercare. Nu se folosește niciodată un curs presupus.
 - Pentru date vechi se folosește arhiva anuală. La început de an, dacă nu există curs până la data cerută, se caută în anul anterior.
 - Pe factură se salvează cursul, data cursului, sursa și totalul în RON. Nu se recalculează ulterior.
-- Verifică adresele XML pe site-ul BNR înainte de implementare. Fluxul zilnic cunoscut este https://www.bnr.ro/nbrfxrates.xml (s-ar putea să redirecționeze spre curs.bnr.ro). Parserul nu trebuie să depindă de schema din namespace (http sau https).
+- Adrese verificate la 30.11.2026: https://curs.bnr.ro/nbrfxrates.xml și https://curs.bnr.ro/files/xml/years/nbrfxrates<an>.xml (www.bnr.ro redirecționează la prima pagină). Parserul nu depinde de schema din namespace.
+- "Zi lucrătoare" = luni-vineri, fără sărbătorile legale din România (biblioteca `holidays`). În zilele libere se ia ultimul curs publicat.
 - Ține cont de atributul `multiplier`.
 
 ### Notificări
@@ -111,6 +119,7 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 | Factură blocked, cu motivele | accounting și purchasing |
 | Factură pending_rate de mai mult de o zi lucrătoare | accounting |
 
+- Nu se trimit emailuri reale: se folosește `MAIL_BACKEND=console`.
 - Un email sumar pe zi pentru fiecare utilizator activ care are ceva de văzut. Nu se trimit emailuri goale.
 - Fiecare rând se repetă zilnic până se rezolvă.
 - Unicitate pe (utilizator, data sumarului) în baza de date. O rulare repetată nu trimite dubluri, iar un eșec poate fi reîncercat.

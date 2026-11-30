@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Facturi</h1>
+    <a class="btn btn-primary" href="{{ url_for('accounting.new_invoice') }}">Factură nouă</a>
+  </div>
+  <table class="table align-middle">
+    <thead><tr><th>Număr</th><th>Furnizor</th><th>Data</th><th>Comandă</th><th class="text-end">Total</th><th class="text-end">Total RON</th><th>Stare</th></tr></thead>
+    <tbody>
+      {% for invoice in invoices %}
+        <tr>
+          <td><a href="{{ url_for('accounting.invoice_detail', invoice_id=invoice.id) }}">{{ invoice.number }}</a></td>
+          <td>{{ invoice.supplier.name }}</td>
+          <td>{{ invoice.invoice_date | ro_date }}</td>
+          <td>{{ invoice.order.number if invoice.order else 'fără comandă' }}</td>
+          <td class="text-end">{{ invoice.total | money }} {{ invoice.currency }}</td>
+          <td class="text-end">{{ invoice.total_ron | money if invoice.total_ron is not none else '-' }}</td>
+          <td>{{ invoice.status_label }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">Nu există facturi.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

@@ -407,6 +407,22 @@ def list_receipts(order_id=None):
     return db.session.execute(query).scalars().all()
 
 
+def receipts_for_order(order_id):
+    """Recepțiile comenzii, inclusiv cele legate prin regularizare."""
+    linked = (
+        db.select(ReceiptLine.receipt_id)
+        .join(PurchaseOrderLine, ReceiptLine.order_line_id == PurchaseOrderLine.id)
+        .where(PurchaseOrderLine.order_id == order_id)
+    )
+    query = (
+        db.select(Receipt)
+        .where(db.or_(Receipt.order_id == order_id, Receipt.id.in_(linked)))
+        .options(selectinload(Receipt.supplier), selectinload(Receipt.order))
+        .order_by(Receipt.id)
+    )
+    return db.session.execute(query).scalars().all()
+
+
 def stock_levels():
     """[(produs, cantitate), ...] pentru produsele care au avut mișcări."""
     query = (

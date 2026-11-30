@@ -3,7 +3,7 @@
 import click
 from flask.cli import with_appcontext
 
-from .services import users
+from .services import invoices, users
 
 
 @click.command("create-admin")
@@ -36,6 +36,15 @@ def reset_password(email, password):
     click.echo(f"Parola a fost resetată pentru {user.email}")
 
 
+@click.command("retry-rates")
+@with_appcontext
+def retry_rates():
+    """Ia cursul BNR pentru facturile care îl așteaptă."""
+    solved, left = invoices.retry_rates()
+    click.echo(f"Facturi cu curs adăugat: {solved}. Rămase în așteptare: {left}.")
+
+
 def register_commands(app):
     app.cli.add_command(create_admin)
     app.cli.add_command(reset_password)
+    app.cli.add_command(retry_rates)

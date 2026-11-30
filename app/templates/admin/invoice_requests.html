@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Cereri de ștergere a facturilor</h1>
+  <table class="table align-middle">
+    <thead><tr><th>Trimisă la</th><th>Furnizor</th><th>Număr factură</th><th>Cerută de</th><th>Motiv</th><th>Decizie</th></tr></thead>
+    <tbody>
+      {% for item in requests %}
+        <tr>
+          <td>{{ item.created_at | local_time }}</td>
+          <td>{{ item.supplier }}</td>
+          <td>{{ item.number }}</td>
+          <td>{{ item.requested_by }}</td>
+          <td>{{ item.reason }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin.decide_invoice_request', request_id=item.id) }}" class="d-flex gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-danger" name="decision" value="approve">Șterge factura</button>
+              <button class="btn btn-sm btn-outline-secondary" name="decision" value="refuse">Refuză</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există cereri în așteptare.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

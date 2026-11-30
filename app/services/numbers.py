@@ -11,6 +11,7 @@ from .errors import BusinessError
 
 _QUANTITY = re.compile(r"[0-9]{1,9}([.,][0-9]{1,3})?")  # Numeric(12,3)
 _PRICE = re.compile(r"[0-9]{1,10}([.,][0-9]{1,2})?")  # Numeric(12,2)
+_VAT = re.compile(r"[0-9]{1,3}([.,][0-9]{1,2})?")  # Numeric(5,2)
 
 
 def _parse(text, pattern, message):
@@ -24,6 +25,18 @@ def parse_quantity(text):
     message = "Cantitatea trebuie să fie un număr mai mare ca 0, cu cel mult 3 zecimale."
     value = _parse(text, _QUANTITY, message)
     if value <= 0:
+        raise BusinessError(message)
+    return value
+
+
+def parse_money(text, label):
+    return _parse(text, _PRICE, f"{label}: număr de la 0 în sus, cu cel mult 2 zecimale.")
+
+
+def parse_vat_rate(text):
+    message = "Cota de TVA trebuie să fie între 0 și 100, cu cel mult 2 zecimale."
+    value = _parse(text, _VAT, message)
+    if value > 100:
         raise BusinessError(message)
     return value
 

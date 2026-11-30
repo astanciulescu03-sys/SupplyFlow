@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DataSet xmlns="https://www.bnr.ro/xsd"><Header><Publisher>National Bank of Romania</Publisher><PublishingDate>2025-12-31</PublishingDate></Header><Body><Subject>Reference rates</Subject><OrigCurrency>RON</OrigCurrency><Cube date="2025-12-30"><Rate currency="EUR">5.0800</Rate><Rate currency="HUF" multiplier="100">1.4442</Rate></Cube><Cube date="2025-12-31"><Rate currency="EUR">5.0985</Rate><Rate currency="HUF" multiplier="100">1.4442</Rate></Cube></Body></DataSet>

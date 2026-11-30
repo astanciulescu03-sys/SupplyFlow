@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% macro line_row(row) %}
+  <tr>
+    <td>
+      <select class="form-select" name="order_line_id" aria-label="Linie de comandă">
+        <option value="">fără linie de comandă</option>
+        {% if order %}
+          {% for line in order.lines %}
+            <option value="{{ line.id }}" {{ 'selected' if row.order_line_id == line.id|string }}>{{ line.product.sku }} - {{ line.product.name }} ({{ line.quantity | qty }} x {{ line.unit_price | money }})</option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </td>
+    <td><input class="form-control" name="description" value="{{ row.description }}" maxlength="255" aria-label="Descriere"></td>
+    <td><input class="form-control" name="quantity" value="{{ row.quantity }}" inputmode="decimal" aria-label="Cantitate"></td>
+    <td><input class="form-control" name="unit_price" value="{{ row.unit_price }}" inputmode="decimal" aria-label="Preț unitar"></td>
+    <td><input class="form-control" name="vat_rate" value="{{ row.vat_rate }}" inputmode="decimal" aria-label="Cota TVA"></td>
+    <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Scoate</button></td>
+  </tr>
+{% endmacro %}
+
+{% block content %}
+  <h1 class="h3 mb-3">{{ 'Editare factură ' ~ invoice.number if invoice else 'Factură nouă' }}</h1>
+  <p>
+    Furnizor: <strong>{{ supplier.name }}</strong>.
+    Comandă: <strong>{{ order.number ~ ' (' ~ order.currency ~ ')' if order else 'fără comandă' }}</strong>.
+  </p>
+
+  {% if invoice and supplier_orders is defined %}
+    <form method="get" class="d-flex gap-2 mb-3 col-md-6">
+      <select class="form-select" name="order_id" aria-label="Altă comandă">
+        <option value="">fără comandă</option>
+        {% for item in supplier_orders %}
+          <option value="{{ item.id }}" {{ 'selected' if order and order.id == item.id }}>{{ item.number }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline-secondary text-nowrap">Schimbă comanda</button>
+    </form>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('accounting.edit_invoice', invoice_id=invoice.id) if invoice else url_for('accounting.new_invoice') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="supplier_id" value="{{ supplier.id }}">
+    <input type="hidden" name="order_id" value="{{ order.id if order else '' }}">
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <label class="form-label" for="number">Număr factură</label>
+        <input class="form-control" id="number" name="number" value="{{ values.get('number', '') }}" maxlength="50">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="invoice_date">Data facturii</label>
+        <input class="form-control" type="date" id="invoice_date" name="invoice_date" max="{{ today.isoformat() }}" value="{{ values.get('invoice_date', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="due_date">Scadență (opțional)</label>
+        <input class="form-control" type="date" id="due_date" name="due_date" value="{{ values.get('due_date', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="currency">Monedă</label>
+        <select class="form-select" id="currency" name="currency">
+          {% for currency in currencies %}<option {{ 'selected' if values.get('currency') == currency }}>{{ currency }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <p class="form-text">Prețurile sunt fără TVA. Rândurile fără cantitate și fără preț sunt ignorate.</p>
+    <table class="table align-middle">
+      <thead><tr><th>Linie de comandă</th><th>Descriere</th><th>Cantitate</th><th>Preț unitar</th><th>TVA %</th><th></th></tr></thead>
+      <tbody id="lines">
+        {% for row in rows %}{{ line_row(row) }}{% endfor %}
+      </tbody>
+    </table>
+    <template id="line-template">{{ line_row({'order_line_id': '', 'description': '', 'quantity': '', 'unit_price': '', 'vat_rate': ''}) }}</template>
+    <button type="button" class="btn btn-outline-secondary mb-3" id="add-line">Adaugă linie</button>
+
+    <h2 class="h5">Totalurile de pe factură</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <label class="form-label" for="net_total">Total net</label>
+        <input class="form-control" id="net_total" name="net_total" value="{{ values.get('net_total', '') }}" inputmode="decimal">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="vat_total">Total TVA</label>
+        <input class="form-control" id="vat_total" name="vat_total" value="{{ values.get('vat_total', '') }}" inputmode="decimal">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="total">Total de plată</label>
+        <input class="form-control" id="total" name="total" value="{{ values.get('total', '') }}" inputmode="decimal">
+      </div>
+    </div>
+
+    <button class="btn btn-primary">Salvează factura</button>
+  </form>
+
+  <script>
+    const lines = document.getElementById("lines");
+    document.getElementById("add-line").addEventListener("click", () => {
+      lines.appendChild(document.getElementById("line-template").content.cloneNode(true));
+    });
+    lines.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-line]");
+      if (button) button.closest("tr").remove();
+    });
+  </script>
+{% endblock %}
