@@ -1,32 +1,24 @@
-from datetime import date
-
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..extensions import db
-from ..models import CURRENCIES, Product, PurchaseOrder, PurchaseOrderLine, Supplier
+from ..models import (
+    CURRENCIES,
+    Product,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    Receipt,
+    ReceiptLine,
+    Supplier,
+)
 from ..security import role_required
-from ..services import catalog, orders
+from ..services import catalog, orders, receiving
 from ..services.errors import BusinessError
 from ..services.numbers import parse_price, parse_quantity
 from ..timeutils import local_today
+from .common import get_or_404, to_date, to_int
 
 bp = Blueprint("purchasing", __name__, url_prefix="/achizitii")
-
-
-def _int(value):
-    return int(value) if value and value.isascii() and value.isdecimal() else None
-
-
-def _date(value):
-    try:
-        return date.fromisoformat(value or "")
-    except ValueError:
-        return None
-
-
-def _get_or_404(model, item_id):
-    return db.session.get(model, item_id) or abort(404)
 
 
 # --- comenzi ------------------------------------------------------------------
@@ -63,17 +55,17 @@ def _form_rows():
 def _order_data(rows):
     lines = [
         orders.LineData(
-            id=_int(row["id"]),
-            product_id=_int(row["product_id"]),
+            id=to_int(row["id"]),
+            product_id=to_int(row["product_id"]),
             quantity=parse_quantity(row["quantity"]),
             unit_price=parse_price(row["unit_price"]),
         )
         for row in rows
     ]
     return {
-        "supplier_id": _int(request.form.get("supplier_id")),
-        "order_date": _date(request.form.get("order_date")),
-        "expected_date": _date(request.form.get("expected_date")),
+        "supplier_id": to_int(request.form.get("supplier_id")),
+        "order_date": to_date(request.form.get("order_date")),
+        "expected_date": to_date(request.form.get("expected_date")),
         "currency": request.form.get("currency"),
         "lines": lines,
     }
@@ -110,7 +102,7 @@ def new_order():
 @bp.get("/comenzi/<int:order_id>")
 @role_required("purchasing")
 def order_detail(order_id):
-    order = _get_or_404(PurchaseOrder, order_id)
+    order = get_or_404(PurchaseOrder, order_id)
     accepted = orders.accepted_quantities([line.id for line in order.lines])
     return render_template(
         "purchasing/order_detail.html",
@@ -118,6 +110,7 @@ def order_detail(order_id):
         accepted=accepted,
         remaining={line.id: orders.remaining_quantity(line, accepted) for line in order.lines},
         has_receipts=orders.has_receipts(order),
+        receipts=receiving.list_receipts(order.id),
         today=local_today(),
     )
 
@@ -125,7 +118,7 @@ def order_detail(order_id):
 @bp.route("/comenzi/<int:order_id>/editare", methods=["GET", "POST"])
 @role_required("purchasing")
 def edit_order(order_id):
-    order = _get_or_404(PurchaseOrder, order_id)
+    order = get_or_404(PurchaseOrder, order_id)
     if order.status == "cancelled":
         flash("Comanda este anulată.", "danger")
         return redirect(url_for("purchasing.order_detail", order_id=order_id))
@@ -177,8 +170,8 @@ def _run(order_id, action, success):
 @bp.post("/comenzi/<int:order_id>/data")
 @role_required("purchasing")
 def change_expected_date(order_id):
-    _get_or_404(PurchaseOrder, order_id)
-    expected = _date(request.form.get("expected_date"))
+    get_or_404(PurchaseOrder, order_id)
+    expected = to_date(request.form.get("expected_date"))
     return _run(order_id, lambda: orders.change_expected_date(current_user, order_id, expected),
                 "Data așteptată a fost modificată.")
 
@@ -186,7 +179,7 @@ def change_expected_date(order_id):
 @bp.post("/comenzi/<int:order_id>/anulare")
 @role_required("purchasing")
 def cancel_order(order_id):
-    _get_or_404(PurchaseOrder, order_id)
+    get_or_404(PurchaseOrder, order_id)
     reason = request.form.get("reason")
     return _run(order_id, lambda: orders.cancel_order(current_user, order_id, reason),
                 "Comanda a fost anulată.")
@@ -195,7 +188,7 @@ def cancel_order(order_id):
 @bp.post("/linii/<int:line_id>/inchide")
 @role_required("purchasing")
 def close_line(line_id):
-    order_id = _get_or_404(PurchaseOrderLine, line_id).order_id
+    order_id = get_or_404(PurchaseOrderLine, line_id).order_id
     reason = request.form.get("reason")
     return _run(order_id, lambda: orders.close_line(current_user, line_id, reason),
                 "Linia a fost închisă.")
@@ -204,9 +197,88 @@ def close_line(line_id):
 @bp.post("/linii/<int:line_id>/redeschide")
 @role_required("purchasing")
 def reopen_line(line_id):
-    order_id = _get_or_404(PurchaseOrderLine, line_id).order_id
+    order_id = get_or_404(PurchaseOrderLine, line_id).order_id
     return _run(order_id, lambda: orders.reopen_line(current_user, line_id),
                 "Linia a fost redeschisă.")
+
+
+# --- marfă primită ------------------------------------------------------------
+
+
+@bp.get("/in-asteptare")
+@role_required("purchasing")
+def pending():
+    return render_template(
+        "purchasing/pending.html", lines=receiving.pending_lines(), products=catalog.all_products()
+    )
+
+
+@bp.post("/in-asteptare/<int:line_id>")
+@role_required("purchasing")
+def decide(line_id):
+    get_or_404(ReceiptLine, line_id)
+    decision = request.form.get("decision")
+    if decision not in ("accept", "reject"):
+        abort(400)
+    try:
+        receiving.decide_line(
+            current_user, line_id, accept=decision == "accept",
+            reason=request.form.get("reason"), product_id=to_int(request.form.get("product_id")),
+        )
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash("Marfa a fost acceptată." if decision == "accept" else "Marfa a fost respinsă.", "success")
+    return redirect(url_for("purchasing.pending"))
+
+
+@bp.route("/regularizare", methods=["GET", "POST"])
+@role_required("purchasing")
+def regularization():
+    if request.method == "POST":
+        try:
+            prices = {
+                line_id: parse_price(request.form.get(f"price_{line_id}"))
+                for value in request.form.getlist("line_id")
+                if (line_id := to_int(value)) is not None
+            }
+            order = receiving.create_regularization(
+                current_user, prices=prices, currency=request.form.get("currency")
+            )
+        except BusinessError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+        else:
+            flash(f"Comanda de regularizare {order.number} a fost creată.", "success")
+            return redirect(url_for("purchasing.order_detail", order_id=order.id))
+    return render_template(
+        "purchasing/regularization.html",
+        lines=receiving.unordered_accepted_lines(),
+        currencies=CURRENCIES,
+        selected=set(request.form.getlist("line_id")),
+        values=request.form,
+    )
+
+
+@bp.get("/receptii")
+@role_required("purchasing")
+def receipts():
+    return render_template("receipts/list.html", receipts=receiving.list_receipts(),
+                           detail_endpoint="purchasing.receipt_detail")
+
+
+@bp.get("/receptii/<int:receipt_id>")
+@role_required("purchasing")
+def receipt_detail(receipt_id):
+    return render_template("receipts/detail.html", receipt=get_or_404(Receipt, receipt_id),
+                           can_cancel=False)
+
+
+@bp.get("/stoc")
+@role_required("purchasing")
+def stock():
+    return render_template("receipts/stock.html", levels=receiving.stock_levels())
 
 
 # --- furnizori și produse -----------------------------------------------------
@@ -225,7 +297,7 @@ def products():
 
 
 def _catalog_form(model, item_id, fields, title, save, back):
-    item = _get_or_404(model, item_id) if item_id is not None else None
+    item = get_or_404(model, item_id) if item_id is not None else None
     values = {name: (getattr(item, name) or "") if item else "" for name, *_ in fields}
     if request.method == "POST":
         values = {name: request.form.get(name, "") for name, *_ in fields}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Recepții</h1>
+  <table class="table">
+    <thead><tr><th>Recepție</th><th>Primită la</th><th>Furnizor</th><th>Comandă</th><th>Aviz</th><th>Stare</th></tr></thead>
+    <tbody>
+      {% for receipt in receipts %}
+        <tr>
+          <td><a href="{{ url_for(detail_endpoint, receipt_id=receipt.id) }}">#{{ receipt.id }}</a></td>
+          <td>{{ receipt.received_at | local_time }}</td>
+          <td>{{ receipt.supplier.name }}</td>
+          <td>{{ receipt.order.number if receipt.order else 'fără comandă' }}</td>
+          <td>{{ receipt.delivery_note or '' }}</td>
+          <td>{{ 'anulată' if receipt.cancelled_at else 'valabilă' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există recepții.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

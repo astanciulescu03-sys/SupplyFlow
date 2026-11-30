@@ -30,6 +30,11 @@ ACTION_LABELS = {
     "order_cancelled": "comandă anulată",
     "order_line_closed": "linie de comandă închisă",
     "order_line_reopened": "linie de comandă redeschisă",
+    "receipt_created": "recepție înregistrată",
+    "receipt_cancelled": "recepție anulată",
+    "receipt_line_accepted": "marfă în așteptare acceptată",
+    "receipt_line_rejected": "marfă în așteptare respinsă",
+    "regularization_created": "comandă de regularizare creată",
 }
 
 

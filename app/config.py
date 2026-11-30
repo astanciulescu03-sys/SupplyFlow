@@ -48,7 +48,9 @@ def require_test_database(url):
 def _common():
     return {
         "SECRET_KEY": _required("SECRET_KEY"),
-        "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
+        # READ COMMITTED: după ce o tranzacție obține o blocare, vede datele salvate între timp.
+        # Cu REPEATABLE READ (implicit în MySQL) ar putea citi cantități vechi.
+        "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True, "isolation_level": "READ COMMITTED"},
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
         "PRICE_TOLERANCE": _decimal("PRICE_TOLERANCE", "0"),

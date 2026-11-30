@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Stoc</h1>
+  <table class="table">
+    <thead><tr><th>Cod</th><th>Produs</th><th>Cantitate</th></tr></thead>
+    <tbody>
+      {% for product, quantity in levels %}
+        <tr>
+          <td>{{ product.sku }}</td>
+          <td>{{ product.name }}</td>
+          <td>{{ quantity | qty }} {{ product.unit }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3">Stocul este gol.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Regularizare</h1>
+  <p>Marfă necomandată pe care ați acceptat-o. Ca să poată fi facturată, trebuie legată de o comandă.
+     Alegeți linii de la <strong>un singur furnizor</strong> și completați prețul unitar fără TVA.</p>
+  {% if lines %}
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <table class="table align-middle">
+        <thead><tr><th></th><th>Furnizor</th><th>Recepție</th><th>Produs</th><th>Cantitate</th><th>Preț unitar</th></tr></thead>
+        <tbody>
+          {% for line in lines %}
+            <tr>
+              <td><input class="form-check-input" type="checkbox" name="line_id" value="{{ line.id }}" {{ 'checked' if line.id|string in selected }} aria-label="Alege linia"></td>
+              <td>{{ line.receipt.supplier.name }}</td>
+              <td><a href="{{ url_for('purchasing.receipt_detail', receipt_id=line.receipt_id) }}">#{{ line.receipt_id }}</a></td>
+              <td>{{ line.label }}</td>
+              <td>{{ line.quantity | qty }} {{ line.product.unit }}</td>
+              <td><input class="form-control" name="price_{{ line.id }}" value="{{ values.get('price_' ~ line.id, '') }}" inputmode="decimal" aria-label="Preț unitar"></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="d-flex gap-2 align-items-center">
+        <label for="currency">Monedă</label>
+        <select class="form-select w-auto" id="currency" name="currency">
+          {% for currency in currencies %}<option {{ 'selected' if values.get('currency') == currency }}>{{ currency }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-primary">Creează comanda de regularizare</button>
+      </div>
+    </form>
+  {% else %}
+    <p>Nu există marfă de regularizat.</p>
+  {% endif %}
+{% endblock %}

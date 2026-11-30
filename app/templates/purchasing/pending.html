@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Marfă în așteptare</h1>
+  <p>Surplus și marfă necomandată. Nu intră în stoc până nu decideți. Pentru un produs care lipsește,
+     <a href="{{ url_for('purchasing.product_form') }}">adăugați-l în catalog</a>, apoi alegeți-l aici.</p>
+  <table class="table align-middle">
+    <thead><tr><th>Recepție</th><th>Furnizor</th><th>Marfă</th><th>Cantitate</th><th>Motiv pentru așteptare</th><th>Decizie</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+        <tr>
+          <td><a href="{{ url_for('purchasing.receipt_detail', receipt_id=line.receipt_id) }}">#{{ line.receipt_id }}</a></td>
+          <td>{{ line.receipt.supplier.name }}</td>
+          <td>{{ line.label }}</td>
+          <td>{{ line.quantity | qty }} {{ line.product.unit if line.product else '' }}</td>
+          <td>{{ 'surplus pe ' ~ line.order_line.order.number if line.order_line else 'necomandată' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('purchasing.decide', line_id=line.id) }}" class="d-flex gap-2 flex-wrap">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if not line.product %}
+                <select class="form-select form-select-sm w-auto" name="product_id" aria-label="Produs">
+                  <option value="">asociați un produs</option>
+                  {% for product in products %}<option value="{{ product.id }}">{{ product.sku }} - {{ product.name }}</option>{% endfor %}
+                </select>
+              {% endif %}
+              <input class="form-control form-control-sm w-auto" name="reason" placeholder="Motiv" maxlength="255" required aria-label="Motivul deciziei">
+              <button class="btn btn-sm btn-success" name="decision" value="accept">Acceptă</button>
+              <button class="btn btn-sm btn-outline-danger" name="decision" value="reject">Retur</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există marfă în așteptare.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

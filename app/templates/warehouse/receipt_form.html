@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% macro extra_row(row) %}
+  <tr>
+    <td>
+      <select class="form-select" name="extra_product_id" aria-label="Produs">
+        <option value="">nu e în catalog</option>
+        {% for product in products %}
+          <option value="{{ product.id }}" {{ 'selected' if row.product_id == product.id|string }}>{{ product.sku }} - {{ product.name }} ({{ product.unit }})</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input class="form-control" name="extra_description" value="{{ row.description }}" maxlength="255" aria-label="Descriere"></td>
+    <td><input class="form-control" name="extra_quantity" value="{{ row.quantity }}" inputmode="decimal" aria-label="Cantitate"></td>
+    <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Scoate</button></td>
+  </tr>
+{% endmacro %}
+
+{% block content %}
+  <h1 class="h3 mb-3">{{ 'Recepție pentru ' ~ order.number if order else 'Recepție fără comandă' }}</h1>
+
+  <form method="post" novalidate id="receipt-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token" value="{{ values.get('token', '') }}">
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        {% if order %}
+          <span class="form-label d-block">Furnizor</span>
+          <strong>{{ order.supplier }}</strong>
+        {% else %}
+          <label class="form-label" for="supplier_id">Furnizor</label>
+          <select class="form-select" id="supplier_id" name="supplier_id">
+            <option value="">alegeți furnizorul</option>
+            {% for supplier in suppliers %}
+              <option value="{{ supplier.id }}" {{ 'selected' if values.get('supplier_id') == supplier.id|string }}>{{ supplier.name }}</option>
+            {% endfor %}
+          </select>
+        {% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="received_at">Data și ora recepției</label>
+        <input class="form-control" type="datetime-local" id="received_at" name="received_at" value="{{ values.get('received_at', '') }}">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="delivery_note">Număr aviz (opțional)</label>
+        <input class="form-control" id="delivery_note" name="delivery_note" value="{{ values.get('delivery_note', '') }}" maxlength="50">
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="notes">Observații (opțional)</label>
+        <input class="form-control" id="notes" name="notes" value="{{ values.get('notes', '') }}" maxlength="500">
+      </div>
+    </div>
+
+    {% if order %}
+      <h2 class="h5">Marfă din comandă</h2>
+      <p class="form-text">Scrieți cât ați numărat. Lăsați gol ce nu a sosit. Ce depășește restul intră în așteptare.</p>
+      <table class="table align-middle">
+        <thead><tr><th>Produs</th><th>Rest</th><th>Cantitate sosită</th></tr></thead>
+        <tbody>
+          {% for line in order.lines %}
+            <tr>
+              <td>{{ line.product }}{% if line.closed %} <span class="badge text-bg-secondary">linie închisă</span>{% endif %}</td>
+              <td>{{ line.remaining | qty }} {{ line.unit }}</td>
+              <td><input class="form-control" name="qty_{{ line.id }}" value="{{ values.get('qty_' ~ line.id, '') }}" inputmode="decimal" aria-label="Cantitate sosită {{ line.product }}"></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    <h2 class="h5">Marfă necomandată</h2>
+    <table class="table">
+      <thead><tr><th>Produs</th><th>Descriere (dacă nu e în catalog)</th><th>Cantitate</th><th></th></tr></thead>
+      <tbody id="extras">
+        {% for row in extras %}{{ extra_row(row) }}{% endfor %}
+      </tbody>
+    </table>
+    <template id="extra-template">{{ extra_row({'product_id': '', 'description': '', 'quantity': ''}) }}</template>
+
+    <button type="button" class="btn btn-outline-secondary" id="add-extra">Adaugă marfă necomandată</button>
+    <button class="btn btn-primary" id="save">Înregistrează recepția</button>
+  </form>
+
+  <script>
+    const extras = document.getElementById("extras");
+    document.getElementById("add-extra").addEventListener("click", () => {
+      extras.appendChild(document.getElementById("extra-template").content.cloneNode(true));
+    });
+    extras.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-line]");
+      if (button) button.closest("tr").remove();
+    });
+    // Dublu clic: butonul se blochează; serverul refuză oricum a doua salvare.
+    document.getElementById("receipt-form").addEventListener("submit", () => {
+      document.getElementById("save").disabled = true;
+    });
+  </script>
+{% endblock %}

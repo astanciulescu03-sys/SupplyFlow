@@ -17,6 +17,8 @@ from ..models import (
     Product,
     PurchaseOrder,
     PurchaseOrderLine,
+    Receipt,
+    ReceiptLine,
     Supplier,
 )
 from ..timeutils import local_today
@@ -34,18 +36,39 @@ class LineData:
     id: int | None = None  # linia existentă, la editare
 
 
-# --- recepții -----------------------------------------------------------------
-# Recepțiile apar la Pasul 4. Până atunci, acestea sunt singurele două locuri care
-# răspund la întrebarea „ce a sosit?”.
+# --- ce a sosit ---------------------------------------------------------------
 
 
 def accepted_quantities(line_ids):
-    """Cantitatea acceptată pentru fiecare linie de comandă."""
-    return {}
+    """Cantitatea acceptată pentru fiecare linie de comandă, din recepțiile neanulate."""
+    if not line_ids:
+        return {}
+    query = (
+        db.select(ReceiptLine.order_line_id, db.func.sum(ReceiptLine.quantity))
+        .join(Receipt)
+        .where(
+            ReceiptLine.order_line_id.in_(line_ids),
+            ReceiptLine.status == "accepted",
+            Receipt.cancelled_at.is_(None),
+        )
+        .group_by(ReceiptLine.order_line_id)
+    )
+    return {line_id: total for line_id, total in db.session.execute(query)}
 
 
 def has_receipts(order):
-    return False
+    """Are comanda vreo recepție neanulată, direct sau printr-o linie legată de ea?"""
+    query = (
+        db.select(Receipt.id)
+        .outerjoin(ReceiptLine, ReceiptLine.receipt_id == Receipt.id)
+        .outerjoin(PurchaseOrderLine, ReceiptLine.order_line_id == PurchaseOrderLine.id)
+        .where(
+            Receipt.cancelled_at.is_(None),
+            db.or_(Receipt.order_id == order.id, PurchaseOrderLine.order_id == order.id),
+        )
+        .limit(1)
+    )
+    return db.session.execute(query).first() is not None
 
 
 # --- calcule ------------------------------------------------------------------
@@ -156,7 +179,7 @@ def _snapshot(order, lines):
 # --- modificări ---------------------------------------------------------------
 
 
-def _lock_order(order_id):
+def lock_order(order_id):
     """Blochează comanda și liniile ei și le recitește cu date actuale."""
     order = db.session.get(PurchaseOrder, order_id, with_for_update=True, populate_existing=True)
     if order is None:
@@ -177,7 +200,7 @@ def _check_not_cancelled(order):
         raise BusinessError("Comanda este anulată.")
 
 
-def _next_number(year):
+def next_number(year):
     # INSERT ... ON DUPLICATE KEY UPDATE blochează rândul anului până la commit,
     # deci două comenzi create simultan nu pot primi același număr.
     statement = mysql_insert(OrderSequence).values(year=year, last_number=1)
@@ -194,7 +217,7 @@ def create_order(actor, *, supplier_id, order_date, expected_date, currency, lin
     _check_header(supplier_id, order_date, expected_date, currency)
     _check_lines(lines)
     order = PurchaseOrder(
-        number=_next_number(order_date.year),
+        number=next_number(order_date.year),
         supplier_id=supplier_id,
         order_date=order_date,
         expected_date=expected_date,
@@ -220,7 +243,7 @@ def update_order(actor, order_id, *, supplier_id, order_date, expected_date, cur
     """Editare completă, permisă doar cât timp comanda nu are recepții."""
     _check_header(supplier_id, order_date, expected_date, currency)
     _check_lines(lines)
-    order = _lock_order(order_id)
+    order = lock_order(order_id)
     _check_not_cancelled(order)
     if has_receipts(order):
         raise BusinessError("Comanda are recepții: se mai poate schimba doar data așteptată.")
@@ -242,6 +265,12 @@ def update_order(actor, order_id, *, supplier_id, order_date, expected_date, cur
         line.unit_price = data.unit_price
         kept.append(line)
 
+    # O linie care apare într-o recepție (chiar anulată) face parte din istoric.
+    if existing and db.session.execute(
+        db.select(ReceiptLine.id).where(ReceiptLine.order_line_id.in_(existing)).limit(1)
+    ).first():
+        raise BusinessError("O linie care apare într-o recepție nu poate fi scoasă din comandă.")
+
     order.supplier_id = supplier_id
     order.order_date = order_date
     order.expected_date = expected_date
@@ -258,7 +287,7 @@ def update_order(actor, order_id, *, supplier_id, order_date, expected_date, cur
 
 
 def change_expected_date(actor, order_id, expected_date):
-    order = _lock_order(order_id)
+    order = lock_order(order_id)
     _check_not_cancelled(order)
     _check_dates(order.order_date, expected_date)
     old = order.expected_date
@@ -275,7 +304,7 @@ def change_expected_date(actor, order_id, expected_date):
 
 def cancel_order(actor, order_id, reason):
     reason = _reason(reason)
-    order = _lock_order(order_id)
+    order = lock_order(order_id)
     _check_not_cancelled(order)
     if has_receipts(order):
         raise BusinessError("O comandă cu recepții nu poate fi anulată.")
@@ -296,7 +325,7 @@ def _lock_line(line_id):
     ).scalar_one_or_none()
     if order_id is None:
         raise BusinessError("Linia nu există.")
-    order = _lock_order(order_id)
+    order = lock_order(order_id)
     line = next((item for item in order.lines if item.id == line_id), None)
     if line is None:
         raise BusinessError("Linia nu există.")

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">
+    Recepția #{{ receipt.id }}
+    {% if receipt.cancelled_at %}<span class="badge text-bg-danger">anulată</span>{% endif %}
+  </h1>
+  <dl class="row">
+    <dt class="col-sm-3">Furnizor</dt><dd class="col-sm-9">{{ receipt.supplier.name }}</dd>
+    <dt class="col-sm-3">Comandă</dt><dd class="col-sm-9">{{ receipt.order.number if receipt.order else 'fără comandă' }}</dd>
+    <dt class="col-sm-3">Primită la</dt><dd class="col-sm-9">{{ receipt.received_at | local_time }}</dd>
+    <dt class="col-sm-3">Număr aviz</dt><dd class="col-sm-9">{{ receipt.delivery_note or '-' }}</dd>
+    <dt class="col-sm-3">Observații</dt><dd class="col-sm-9">{{ receipt.notes or '-' }}</dd>
+    <dt class="col-sm-3">Înregistrată de</dt><dd class="col-sm-9">{{ receipt.created_by.name }}, {{ receipt.created_at | local_time }}</dd>
+    {% if receipt.cancelled_at %}
+      <dt class="col-sm-3">Anulată de</dt><dd class="col-sm-9">{{ receipt.cancelled_by.name }}, {{ receipt.cancelled_at | local_time }}</dd>
+      <dt class="col-sm-3">Motivul anulării</dt><dd class="col-sm-9">{{ receipt.cancel_reason }}</dd>
+    {% endif %}
+  </dl>
+
+  <table class="table">
+    <thead><tr><th>Marfă</th><th>Cantitate</th><th>Stare</th><th>Decizie</th></tr></thead>
+    <tbody>
+      {% for line in receipt.lines %}
+        <tr>
+          <td>{{ line.label }}{% if not line.order_line_id %} <span class="badge text-bg-warning">necomandată</span>{% endif %}</td>
+          <td>{{ line.quantity | qty }} {{ line.product.unit if line.product else '' }}</td>
+          <td>{{ line.status_label }}</td>
+          <td>{% if line.decided_by %}{{ line.decided_by.name }}: {{ line.decision_reason }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if can_cancel and not receipt.cancelled_at %}
+    <h2 class="h5">Anulează recepția</h2>
+    <form class="d-flex gap-2 col-md-8" method="post" action="{{ url_for('warehouse.cancel_receipt', receipt_id=receipt.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="form-control" name="reason" placeholder="Motiv" maxlength="255" required aria-label="Motivul anulării">
+      <button class="btn btn-outline-danger text-nowrap">Anulează recepția</button>
+    </form>
+  {% endif %}
+{% endblock %}

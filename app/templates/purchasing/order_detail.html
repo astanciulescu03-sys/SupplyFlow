@@ -56,6 +56,18 @@
     </tbody>
   </table>
 
+  {% if receipts %}
+    <h2 class="h5">Recepții pe această comandă</h2>
+    <ul>
+      {% for receipt in receipts %}
+        <li>
+          <a href="{{ url_for('purchasing.receipt_detail', receipt_id=receipt.id) }}">Recepția #{{ receipt.id }}</a>,
+          {{ receipt.received_at | local_time }}{% if receipt.cancelled_at %} (anulată){% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
   {% if not cancelled %}
     <div class="row g-4">
       <div class="col-md-5">

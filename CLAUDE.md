@@ -58,6 +58,14 @@ Aplicație web internă. Cerințe obligatorii:
 - Stocul este suma mișcărilor de stoc. Nu există un câmp de stoc editabil.
 - O recepție greșită se corectează prin anulare cu motiv și mișcare inversă, apoi se reverifică facturile. Dacă marfa e deja acoperită de o factură aprobată, anularea e refuzată.
 
+- Recepția o anulează Depozitul, cu motiv, doar în întregime (și dacă Achizițiile au decis deja pe linii ale ei).
+- Marfa sosită pe o linie închisă intră în pending.
+- Surplusul acceptat se adaugă la cantitatea acceptată a liniei, deci poate fi facturat la prețul comenzii.
+- Data recepției o introduce Depozitul (implicit "acum"), nu poate fi în viitor.
+- Regularizare: Achizițiile aleg linii necomandate acceptate de la același furnizor și completează prețul și moneda; comanda se creează direct `received`.
+- O recepție anulată nu mai blochează comanda, dar liniile de comandă care apar în ea nu pot fi scoase.
+- Depozitul alege doar dintre comenzile open și partially_received.
+- Conexiunea folosește izolarea `READ COMMITTED`. Ordinea blocării: recepții, comenzi, linii de comandă.
 - Numărul comenzii se generează automat: `PO-<anul comenzii>-0001`.
 - Data așteptată nu poate fi înaintea datei comenzii.
 - La o comandă cu recepții se mai poate schimba doar data așteptată.
