@@ -1,0 +1,153 @@
+/* Bara de sus: butoanele se măresc și se evidențiază la trecerea cu mouse-ul. */
+.app-navbar .nav-link,
+.app-navbar .btn-theme,
+.app-navbar .btn-logout {
+  display: inline-block;
+  border-radius: 0.5rem;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.app-navbar .nav-link {
+  padding-inline: 0.6rem;
+}
+
+.app-navbar .nav-link:hover,
+.app-navbar .nav-link:focus-visible {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.12);
+  transform: scale(1.12);
+}
+
+.app-navbar .btn-logout:hover,
+.app-navbar .btn-logout:focus-visible {
+  transform: scale(1.1);
+  box-shadow: 0 0 0.75rem rgba(220, 53, 69, 0.7);
+}
+
+/* Pentru cine a cerut în sistem mai puține animații: rămân culorile, fără mărire. */
+@media (prefers-reduced-motion: reduce) {
+  .app-navbar .nav-link,
+  .app-navbar .btn-logout {
+    transition: none;
+  }
+
+  .app-navbar .nav-link:hover,
+  .app-navbar .btn-logout:hover {
+    transform: none;
+  }
+}
+
+/* Pe ecrane late, contul și delogarea rămân pe același rând; doar meniul se rupe, dacă e nevoie. */
+.app-navbar .app-bar {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 992px) {
+  .app-navbar .app-bar {
+    flex-wrap: nowrap;
+  }
+}
+
+.app-navbar .app-menu {
+  min-width: 0;
+}
+
+.app-navbar .app-user {
+  flex-shrink: 0;
+}
+
+.app-navbar .btn-theme:hover,
+.app-navbar .btn-theme:focus-visible {
+  transform: scale(1.15);
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Ușa de pe butonul de delogare: închisă normal, se deschide la hover. */
+.app-navbar .btn-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.door {
+  overflow: visible;
+}
+
+.door .doorway {
+  fill: rgba(0, 0, 0, 0.45);
+}
+
+.door .door-panel {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transition: transform 0.35s ease;
+}
+
+.door .door-panel rect {
+  fill: #fff;
+}
+
+.door .door-panel circle {
+  fill: #dc3545;
+}
+
+.door .floor {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.btn-logout:hover .door-panel,
+.btn-logout:focus-visible .door-panel {
+  transform: skewY(14deg) scaleX(0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door .door-panel,
+  .app-navbar .btn-theme {
+    transition: none;
+  }
+
+  .app-navbar .btn-theme:hover {
+    transform: none;
+  }
+}
+
+/* Bara se desparte de pagină și în modul de noapte. */
+.app-navbar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* Silueta deschisă la culoare, ca să se vadă pe bara închisă. */
+.user-icon {
+  filter: brightness(0) invert(0.85);
+}
+
+/* Ecrane de laptop: meniul mai compact, ca să încapă pe un singur rând. */
+@media (min-width: 992px) and (max-width: 1599.98px) {
+  .app-navbar {
+    font-size: 0.875rem;
+  }
+
+  .app-navbar .navbar-brand {
+    font-size: 1.05rem;
+  }
+
+  .app-navbar .app-menu .nav-link {
+    padding-inline: 0.35rem;
+  }
+}
+
+/* Numele aplicatiei, cu pictogramele dedesubt. */
+.app-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 1.2;
+  padding-block: 0;
+}
+
+.app-brand .brand-icons {
+  font-size: 0.8rem;
+  letter-spacing: 0.2rem;
+}
