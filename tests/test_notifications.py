@@ -78,6 +78,7 @@ def test_only_the_right_people_get_the_right_rows(app, problems, outbox):
     assert set(bodies) == {"purchasing@example.com", "accounting@example.com"}
 
     purchasing, accounting = bodies["purchasing@example.com"], bodies["accounting@example.com"]
+    assert "rest 3 buc" in purchasing and "cantitate 2\n" in purchasing
     assert "întârziate (1)" in purchasing and "Marfă în așteptare" in purchasing
     assert "FA-9" in purchasing and "FA-9" in accounting
     assert "preț diferit" in accounting

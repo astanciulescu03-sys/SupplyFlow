@@ -15,6 +15,7 @@ from ..models import Invoice, NotificationLog, User
 from ..timeutils import local_today, to_local, utcnow
 from ..workdays import is_working_day
 from . import audit, invoices, mail, matching, orders, receiving
+from .numbers import format_quantity
 
 log = logging.getLogger(__name__)
 
@@ -31,14 +32,14 @@ def pending_rate_too_long(created_on, today):
 def _overdue(today):
     return [
         f"{line.order.number}, {line.order.supplier.name}: {line.product.name}, "
-        f"rest {rest:f} {line.product.unit}, așteptat la {line.order.expected_date:%d.%m.%Y}"
+        f"rest {format_quantity(rest)} {line.product.unit}, așteptat la {line.order.expected_date:%d.%m.%Y}"
         for line, rest in orders.overdue_lines(today)
     ]
 
 
 def _pending_goods():
     return [
-        f"Recepția #{line.receipt_id}, {line.receipt.supplier.name}: {line.label}, cantitate {line.quantity:f}"
+        f"Recepția #{line.receipt_id}, {line.receipt.supplier.name}: {line.label}, cantitate {format_quantity(line.quantity)}"
         for line in receiving.pending_lines()
     ]
 

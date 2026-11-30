@@ -5,6 +5,7 @@ from . import models  # noqa: F401  (înregistrează tabelele pentru migrări)
 from .cli import register_commands
 from .config import load_config
 from .extensions import csrf, db, login_manager, migrate
+from .services.numbers import format_money, format_quantity
 from .timeutils import to_local
 
 
@@ -28,14 +29,8 @@ def create_app(config_name="development"):
     def local_time(value):
         return to_local(value).strftime("%d.%m.%Y %H:%M:%S") if value else ""
 
-    @app.template_filter("qty")
-    def qty(value):
-        text = f"{value:.3f}".rstrip("0").rstrip(".")
-        return text.replace(".", ",")
-
-    @app.template_filter("money")
-    def money(value):
-        return f"{value:.2f}".replace(".", ",")
+    app.add_template_filter(format_quantity, "qty")
+    app.add_template_filter(format_money, "money")
 
     @app.template_filter("rate")
     def rate(value):

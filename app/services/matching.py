@@ -19,6 +19,7 @@ from ..extensions import db
 from ..models import Invoice, InvoiceIssue, InvoiceLine
 from ..timeutils import utcnow
 from . import audit, orders
+from .numbers import format_money, format_quantity
 
 ZERO = Decimal("0")
 TOTALS_TOLERANCE = Decimal("0.01")
@@ -53,11 +54,6 @@ def _quantity_by_order_line(invoice):
     return totals
 
 
-def _number(value):
-    text = f"{value:f}"
-    return text.rstrip("0").rstrip(".") if "." in text else text
-
-
 def find_issues(invoice, order, accepted, consumed):
     """Problemele unei facturi. consumed: cantități deja ocupate de alte facturi."""
     from .invoices import computed_totals  # import local: invoices folosește acest modul
@@ -77,7 +73,7 @@ def find_issues(invoice, order, accepted, consumed):
                 product = order_lines[line_id].product
                 issues.append(Issue(
                     "quantity",
-                    f"{product.sku}: facturat {_number(quantity)}, disponibil {_number(available)} {product.unit}.",
+                    f"{product.sku}: facturat {format_quantity(quantity)}, disponibil {format_quantity(available)} {product.unit}.",
                 ))
 
         if invoice.currency != order.currency:
@@ -93,14 +89,14 @@ def find_issues(invoice, order, accepted, consumed):
                     product = order_lines[line.order_line_id].product
                     issues.append(Issue(
                         "price",
-                        f"{product.sku}: preț facturat {line.unit_price:.2f}, în comandă {expected:.2f} {order.currency}.",
+                        f"{product.sku}: preț facturat {format_money(line.unit_price)}, în comandă {format_money(expected)} {order.currency}.",
                     ))
 
     declared = (invoice.net_total, invoice.vat_total, invoice.total)
     labels = ("Total net", "TVA", "Total")
     for label, value, computed in zip(labels, declared, computed_totals(invoice.lines)):
         if abs(value - computed) > TOTALS_TOLERANCE:
-            issues.append(Issue("totals", f"{label}: pe factură {value:.2f}, calculat {computed:.2f}."))
+            issues.append(Issue("totals", f"{label}: pe factură {format_money(value)}, calculat {format_money(computed)}."))
 
     # Două linii identice produc aceeași problemă o singură dată.
     return list(dict.fromkeys(issues))

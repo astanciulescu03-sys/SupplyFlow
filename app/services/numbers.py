@@ -21,6 +21,16 @@ def _parse(text, pattern, message):
     return Decimal(text.replace(",", "."))
 
 
+def format_quantity(value):
+    """Cantitate în format românesc, fără zerouri inutile: 50, 2,5."""
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+def format_money(value):
+    return f"{value:.2f}".replace(".", ",")
+
+
 def parse_quantity(text):
     message = "Cantitatea trebuie să fie un număr mai mare ca 0, cu cel mult 3 zecimale."
     value = _parse(text, _QUANTITY, message)
