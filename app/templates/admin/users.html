@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if reset_requests %}
+    <h2 class="h4">Cereri de resetare a parolei</h2>
+    <table class="table table-warning align-middle">
+      <thead><tr><th>Trimisă la</th><th>Utilizator</th><th>Mesaj</th><th></th></tr></thead>
+      <tbody>
+        {% for item in reset_requests %}
+          <tr>
+            <td>{{ item.created_at | local_time }}</td>
+            <td>{{ item.user.name }} ({{ item.user.email }})</td>
+            <td>{{ item.message }}</td>
+            <td><a class="btn btn-sm btn-primary" href="{{ url_for('admin.reset_password', user_id=item.user_id) }}">Resetează parola</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Utilizatori</h1>
+    <a class="btn btn-primary" href="{{ url_for('admin.create_user') }}">Utilizator nou</a>
+  </div>
+  <table class="table align-middle">
+    <thead><tr><th>Nume</th><th>Email</th><th>Rol</th><th>Stare</th><th>Acțiuni</th></tr></thead>
+    <tbody>
+      {% for user in users %}
+        <tr>
+          <td>{{ user.name }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.role_label }}</td>
+          <td>{{ 'activ' if user.active else 'dezactivat' }}</td>
+          <td class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.reset_password', user_id=user.id) }}">Resetează parola</a>
+            {% if user.id != current_user.id %}
+              <form method="post" action="{{ url_for('admin.deactivate_user' if user.active else 'admin.activate_user', user_id=user.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm {{ 'btn-outline-danger' if user.active else 'btn-outline-success' }}">
+                  {{ 'Dezactivează' if user.active else 'Reactivează' }}
+                </button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

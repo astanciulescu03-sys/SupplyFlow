@@ -10,8 +10,21 @@
 </head>
 <body>
   <nav class="navbar bg-dark" data-bs-theme="dark">
-    <div class="container">
+    <div class="container gap-3">
       <a class="navbar-brand" href="{{ url_for('main.index') }}">Flux de aprovizionare</a>
+      {% if current_user.is_authenticated %}
+        <div class="navbar-nav flex-row gap-3 me-auto">
+          {% if current_user.role == 'admin' %}
+            <a class="nav-link" href="{{ url_for('admin.users_list') }}">Utilizatori</a>
+            <a class="nav-link" href="{{ url_for('admin.audit_log') }}">Jurnal de audit</a>
+          {% endif %}
+        </div>
+        <span class="navbar-text">{{ current_user.name }} ({{ current_user.role_label }})</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-light btn-sm">Delogare</button>
+        </form>
+      {% endif %}
     </div>
   </nav>
 

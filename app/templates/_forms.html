@@ -1,0 +1,14 @@
+{% macro render_form(form) %}
+  <form method="post" novalidate>
+    {{ form.csrf_token }}
+    {% for field in form if field.type not in ('CSRFTokenField', 'SubmitField') %}
+      <div class="mb-3">
+        {{ field.label(class="form-label") }}
+        {% set css = ('form-select' if field.type == 'SelectField' else 'form-control') ~ (' is-invalid' if field.errors else '') %}
+        {{ field(class=css) }}
+        {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    {{ form.submit(class="btn btn-primary") }}
+  </form>
+{% endmacro %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_forms.html" import render_form %}
+
+{% block content %}
+  <div class="col-md-6">
+    <h1 class="h3 mb-3">Utilizator nou</h1>
+    {{ render_form(form) }}
+  </div>
+{% endblock %}

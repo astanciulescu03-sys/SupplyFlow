@@ -40,6 +40,14 @@ Aplicație web internă. Cerințe obligatorii:
 
 ## Reguli de business (presupuneri, de trecut în README)
 
+### Conturi
+- Parola are minimum 5 caractere.
+- Adminul poate dezactiva și reactiva conturi, dar nu își poate dezactiva propriul cont.
+- "Am uitat parola": utilizatorul trimite din pagina de login o cerere cu un mesaj scurt, iar adminul setează parola nouă. Resetarea închide sesiunile deschise ale contului.
+- Pentru parola uitată a adminului există `flask reset-password`.
+- La login eșuat și la cererea de resetare, auditul arată "neautentificat" și emailul, niciodată parola.
+- Limite cunoscute (de trecut în README): fără limitare a încercărilor de login, fără schimbarea parolei de către utilizator, fără editarea rolului.
+
 ### Comenzi și recepții
 - O comandă are mai multe linii și poate primi mai multe recepții. Stări: open, partially_received, received, cancelled.
 - Cantitatea rămasă = comandat - acceptat, minimum 0. Achizițiile pot închide o linie cu motiv; linia închisă nu mai apare ca întârziată. O comandă cu toate liniile primite sau închise devine received.

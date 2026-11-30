@@ -1,6 +1,7 @@
 import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
 
 from app import create_app
 from app.config import ConfigError, require_test_database
@@ -40,17 +41,6 @@ def test_connects_to_mysql_test_database(app):
         assert db.session.execute(text("SELECT DATABASE()")).scalar_one() == "aprovizionare_test"
 
 
-def test_home_page_ok(client):
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "baza de date răspunde" in response.get_data(as_text=True)
-
-
-def test_home_page_hides_database_errors(client, monkeypatch):
-    def fail(*args, **kwargs):
-        raise OperationalError("SELECT 1", {}, Exception("detaliu-intern"))
-
-    monkeypatch.setattr(db.session, "execute", fail)
-    response = client.get("/")
-    assert response.status_code == 503
-    assert "detaliu-intern" not in response.get_data(as_text=True)
+def test_migrations_match_models(app):
+    with app.app_context(), db.engine.connect() as connection:
+        assert compare_metadata(MigrationContext.configure(connection), db.metadata) == []

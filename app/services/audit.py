@@ -1,0 +1,50 @@
+"""Scrierea în jurnalul de audit.
+
+record() doar adaugă rândul în sesiune. Commit-ul îl face serviciul care modifică datele,
+deci modificarea și urma ei se salvează în aceeași tranzacție.
+"""
+
+from ..extensions import db
+from ..models import AuditLog
+
+_FORBIDDEN_KEYS = ("password", "parola", "hash")
+
+# Acțiuni făcute de cineva care nu s-a autentificat (în rest, utilizator gol = sistem).
+ANONYMOUS_ACTIONS = {"login_failed", "password_reset_requested"}
+
+ACTION_LABELS = {
+    "login_success": "autentificare reușită",
+    "login_failed": "autentificare eșuată",
+    "logout": "delogare",
+    "user_created": "utilizator creat",
+    "user_deactivated": "utilizator dezactivat",
+    "user_activated": "utilizator reactivat",
+    "password_reset_requested": "cerere de resetare parolă",
+    "password_reset": "parolă resetată",
+}
+
+
+def _check_no_secrets(values):
+    if isinstance(values, dict):
+        for key, value in values.items():
+            if any(word in str(key).lower() for word in _FORBIDDEN_KEYS):
+                raise ValueError(f"Câmpul '{key}' nu are voie în jurnalul de audit.")
+            _check_no_secrets(value)
+    elif isinstance(values, (list, tuple)):
+        for value in values:
+            _check_no_secrets(value)
+
+
+def record(action, entity_type, entity_id=None, *, user=None, old=None, new=None):
+    _check_no_secrets(old)
+    _check_no_secrets(new)
+    entry = AuditLog(
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        user_id=user.id if user is not None else None,
+        old_values=old,
+        new_values=new,
+    )
+    db.session.add(entry)
+    return entry

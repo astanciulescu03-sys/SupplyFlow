@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3">Eroare {{ code }}</h1>
+  <p>{{ message }}</p>
+  <a href="{{ url_for('main.index') }}">Înapoi la prima pagină</a>
+{% endblock %}

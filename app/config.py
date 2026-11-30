@@ -49,6 +49,8 @@ def _common():
     return {
         "SECRET_KEY": _required("SECRET_KEY"),
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
+        "SESSION_COOKIE_HTTPONLY": True,
+        "SESSION_COOKIE_SAMESITE": "Lax",
         "PRICE_TOLERANCE": _decimal("PRICE_TOLERANCE", "0"),
     }
 

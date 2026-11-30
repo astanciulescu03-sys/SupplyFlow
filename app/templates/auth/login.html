@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_forms.html" import render_form %}
+
+{% block content %}
+  <div class="col-md-5 mx-auto">
+    <h1 class="h3 mb-3">Autentificare</h1>
+    {{ render_form(form) }}
+    <p class="mt-3"><a href="{{ url_for('auth.forgot_password') }}">Am uitat parola</a></p>
+  </div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Jurnal de audit</h1>
+
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-3">
+      <label class="form-label" for="user_id">Utilizator</label>
+      <select class="form-select" id="user_id" name="user_id">
+        <option value="">toți</option>
+        <option value="none" {{ 'selected' if filters.user_id == 'none' }}>sistem / neautentificat</option>
+        {% for user in users %}
+          <option value="{{ user.id }}" {{ 'selected' if filters.user_id == user.id|string }}>{{ user.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="action">Acțiune</label>
+      <select class="form-select" id="action" name="action">
+        <option value="">toate</option>
+        {% for key, label in action_labels.items() %}
+          <option value="{{ key }}" {{ 'selected' if filters.action == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="date_from">De la</label>
+      <input class="form-control" type="date" id="date_from" name="date_from" value="{{ filters.date_from }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="date_to">Până la</label>
+      <input class="form-control" type="date" id="date_to" name="date_to" value="{{ filters.date_to }}">
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Filtrează</button></div>
+  </form>
+
+  <table class="table table-sm">
+    <thead><tr><th>Când</th><th>Cine</th><th>Ce</th><th>Obiect</th><th>Înainte</th><th>După</th></tr></thead>
+    <tbody>
+      {% for entry in page.items %}
+        <tr>
+          <td>{{ entry.created_at | local_time }}</td>
+          <td>
+            {% if entry.user %}{{ entry.user.name }}
+            {% elif entry.action in anonymous_actions %}neautentificat
+            {% else %}sistem{% endif %}
+          </td>
+          <td>{{ action_labels.get(entry.action, entry.action) }}</td>
+          <td>{{ entry.entity_type }}{% if entry.entity_id %} #{{ entry.entity_id }}{% endif %}</td>
+          <td class="small text-break">{% for key, value in (entry.old_values or {}).items() %}<div>{{ key }}: {{ value }}</div>{% endfor %}</td>
+          <td class="small text-break">{% for key, value in (entry.new_values or {}).items() %}<div>{{ key }}: {{ value }}</div>{% endfor %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nicio înregistrare.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="d-flex gap-3">
+    {% if page.has_prev %}<a href="{{ url_for('admin.audit_log', page=page.prev_num, **filters) }}">Pagina anterioară</a>{% endif %}
+    <span>Pagina {{ page.page }} din {{ page.pages or 1 }}</span>
+    {% if page.has_next %}<a href="{{ url_for('admin.audit_log', page=page.next_num, **filters) }}">Pagina următoare</a>{% endif %}
+  </div>
+{% endblock %}
