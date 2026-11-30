@@ -4,6 +4,7 @@ from flask_login import current_user
 from ..extensions import db
 from ..models import (
     CURRENCIES,
+    Invoice,
     Product,
     PurchaseOrder,
     PurchaseOrderLine,
@@ -12,7 +13,7 @@ from ..models import (
     Supplier,
 )
 from ..security import role_required
-from ..services import catalog, orders, receiving
+from ..services import catalog, invoices, matching, orders, receiving
 from ..services.errors import BusinessError
 from ..services.numbers import parse_price, parse_quantity
 from ..timeutils import local_today
@@ -279,6 +280,30 @@ def receipt_detail(receipt_id):
 @role_required("purchasing")
 def stock():
     return render_template("receipts/stock.html", levels=receiving.stock_levels())
+
+
+# --- facturi blocate (doar citire) --------------------------------------------
+
+
+@bp.get("/facturi-blocate")
+@role_required("purchasing")
+def blocked_invoices():
+    return render_template("purchasing/blocked_invoices.html", rows=invoices.blocked_invoices())
+
+
+@bp.get("/facturi-blocate/<int:invoice_id>")
+@role_required("purchasing")
+def blocked_invoice(invoice_id):
+    invoice = get_or_404(Invoice, invoice_id)
+    if invoice.status != "blocked":
+        abort(404)
+    return render_template(
+        "purchasing/blocked_invoice.html",
+        invoice=invoice,
+        issues=matching.active_issues(invoice_id),
+        issue_labels=matching.ISSUE_LABELS,
+        rows=matching.comparison(invoice),
+    )
 
 
 # --- furnizori și produse -----------------------------------------------------

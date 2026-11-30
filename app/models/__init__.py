@@ -6,6 +6,7 @@ from .invoice import (
     ExchangeRate,
     Invoice,
     InvoiceCancelRequest,
+    InvoiceIssue,
     InvoiceLine,
 )
 from .order import (
@@ -24,6 +25,7 @@ __all__ = [
     "ExchangeRate",
     "Invoice",
     "InvoiceCancelRequest",
+    "InvoiceIssue",
     "InvoiceLine",
     "RECEIPT_LINE_STATUSES",
     "Receipt",

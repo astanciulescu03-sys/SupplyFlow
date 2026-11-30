@@ -3,7 +3,7 @@
 Ordinea blocării este aceeași peste tot, ca să nu apară blocaje reciproce:
 recepții (după id) -> comenzi (după id) -> linii de comandă (după id).
 
-Pasul 6 adaugă aici reverificarea facturilor și refuzul anulării pentru marfă deja facturată.
+După fiecare recepție, decizie sau anulare se reverifică facturile comenzilor atinse.
 """
 
 import re
@@ -25,7 +25,7 @@ from ..models import (
     Supplier,
 )
 from ..timeutils import local_today, utcnow
-from . import audit, orders
+from . import audit, matching, orders
 from .errors import BusinessError
 
 ZERO = Decimal("0")
@@ -177,6 +177,7 @@ def create_receipt(actor, *, token, received_at, supplier_id=None, order_id=None
             _move(line, "receipt")
     if order:
         orders.refresh_status(order, order.lines)
+        matching.recheck_order(order, actor)
     audit.record(
         "receipt_created", "receipt", receipt.id, user=actor,
         new={
@@ -228,6 +229,24 @@ def _lock_related_orders(receipt, lines):
 # --- decizii și anulare -------------------------------------------------------
 
 
+def _check_not_paid(lines):
+    """Refuză anularea dacă fără această recepție facturile aprobate ar depăși marfa primită.
+
+    Se apelează după marcarea recepției ca anulată și cu comenzile blocate.
+    """
+    line_ids = [line.order_line_id for line in lines if line.status == "accepted" and line.order_line_id]
+    if not line_ids:
+        return
+    db.session.flush()
+    accepted = orders.accepted_quantities(line_ids)
+    approved = matching.approved_quantities(line_ids)
+    if any(quantity > accepted.get(line_id, ZERO) for line_id, quantity in approved.items()):
+        db.session.rollback()
+        raise BusinessError(
+            "Recepția nu poate fi anulată: marfa este acoperită de o factură aprobată."
+        )
+
+
 def decide_line(actor, line_id, *, accept, reason, product_id=None):
     reason = _reason(reason)
     receipt_id = db.session.execute(
@@ -260,6 +279,7 @@ def decide_line(actor, line_id, *, accept, reason, product_id=None):
         _move(line, "receipt")
     for order in related:
         orders.refresh_status(order, order.lines)
+        matching.recheck_order(order, actor)
     audit.record(
         "receipt_line_accepted" if accept else "receipt_line_rejected",
         "receipt_line", line.id, user=actor,
@@ -282,11 +302,13 @@ def cancel_receipt(actor, receipt_id, reason):
     receipt.cancelled_at = utcnow()
     receipt.cancelled_by_id = actor.id
     receipt.cancel_reason = reason
+    _check_not_paid(lines)
     for line in lines:
         if line.status == "accepted":
             _move(line, "receipt_cancel")
     for order in related:
         orders.refresh_status(order, order.lines)
+        matching.recheck_order(order, actor)
     audit.record(
         "receipt_cancelled", "receipt", receipt.id, user=actor,
         old={"lines": [_snapshot(line) for line in lines]}, new={"reason": reason},

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Facturi blocate</h1>
+  <table class="table">
+    <thead><tr><th>Factură</th><th>Furnizor</th><th>Comandă</th><th>Motive</th></tr></thead>
+    <tbody>
+      {% for invoice, issues in rows %}
+        <tr>
+          <td><a href="{{ url_for('purchasing.blocked_invoice', invoice_id=invoice.id) }}">{{ invoice.number }}</a></td>
+          <td>{{ invoice.supplier.name }}</td>
+          <td>{{ invoice.order.number if invoice.order else 'fără comandă' }}</td>
+          <td>{% for issue in issues %}<div>{{ issue.details }}</div>{% endfor %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">Nu există facturi blocate.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

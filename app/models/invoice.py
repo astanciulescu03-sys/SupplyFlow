@@ -92,6 +92,20 @@ class InvoiceLine(db.Model):
     order_line: Mapped[PurchaseOrderLine | None] = relationship()
 
 
+class InvoiceIssue(db.Model):
+    """O problemă găsită la verificare. Rămâne în istoric după rezolvare."""
+
+    __tablename__ = "invoice_issues"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), index=True)
+    type: Mapped[str] = mapped_column(String(20))
+    details: Mapped[str] = mapped_column(String(500))
+    can_override: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    resolved_at: Mapped[datetime | None]
+
+
 class InvoiceCancelRequest(db.Model):
     """Cererea Contabilității de a șterge o factură greșită, decisă de administrator."""
 

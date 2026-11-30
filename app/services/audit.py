@@ -43,6 +43,9 @@ ACTION_LABELS = {
     "invoice_cancel_approved": "factură ștearsă",
     "invoice_cancel_refused": "cerere de ștergere refuzată",
     "rates_imported": "cursuri BNR preluate",
+    "invoice_checked": "factură verificată",
+    "invoice_approved": "factură aprobată",
+    "invoice_rejected": "factură respinsă",
 }
 
 

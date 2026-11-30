@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Factura {{ invoice.number }} <span class="badge text-bg-secondary">{{ invoice.status_label }}</span></h1>
+  <p>
+    {{ invoice.supplier.name }}, din {{ invoice.invoice_date | ro_date }},
+    total {{ invoice.total | money }} {{ invoice.currency }}.
+    Comandă:
+    {% if invoice.order %}<a href="{{ url_for('purchasing.order_detail', order_id=invoice.order_id) }}">{{ invoice.order.number }}</a>
+    {% else %}fără comandă{% endif %}
+  </p>
+  {% include "_matching.html" %}
+{% endblock %}

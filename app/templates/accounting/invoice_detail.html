@@ -58,6 +58,48 @@
     </tbody>
   </table>
 
+  {% if invoice.status == 'approved' %}
+    <div class="alert alert-success">
+      Aprobată de {{ invoice.approved_by.name }}, {{ invoice.approved_at | local_time }}.
+      {% if invoice.decision_reason %}Aprobare cu excepție: {{ invoice.decision_reason }}{% endif %}
+    </div>
+  {% elif invoice.status == 'rejected' %}
+    <div class="alert alert-secondary">Respinsă: {{ invoice.decision_reason }}</div>
+  {% endif %}
+
+  {% include "_matching.html" %}
+
+  {% if decidable %}
+    {% set overridable = issues and issues|rejectattr('can_override')|list|length == 0 %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-7">
+        {% if invoice.status == 'ready' %}
+          <form method="post" action="{{ url_for('accounting.approve_invoice', invoice_id=invoice.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-success">Aprobă factura</button>
+          </form>
+        {% elif invoice.status == 'blocked' and overridable %}
+          <form class="d-flex gap-2" method="post" action="{{ url_for('accounting.approve_invoice', invoice_id=invoice.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="form-control" name="reason" placeholder="Motivul excepției" maxlength="255" required aria-label="Motivul excepției">
+            <button class="btn btn-warning text-nowrap">Aprobă cu excepție</button>
+          </form>
+        {% elif invoice.status == 'blocked' %}
+          <p class="text-danger">Factura nu poate fi aprobată: are probleme care nu permit excepție.</p>
+        {% else %}
+          <p class="text-muted">Factura poate fi aprobată după ce primește cursul.</p>
+        {% endif %}
+      </div>
+      <div class="col-md-5">
+        <form class="d-flex gap-2" method="post" action="{{ url_for('accounting.reject_invoice', invoice_id=invoice.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control" name="reason" placeholder="Motivul respingerii" maxlength="255" required aria-label="Motivul respingerii">
+          <button class="btn btn-outline-danger">Respinge</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
   {% if cancel_request %}
     <div class="alert alert-warning">Cerere de ștergere în așteptare la administrator: {{ cancel_request.reason }}</div>
   {% elif invoice.status not in ('approved', 'cancelled') %}

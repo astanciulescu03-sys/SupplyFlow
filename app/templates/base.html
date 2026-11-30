@@ -23,6 +23,7 @@
             <a class="nav-link" href="{{ url_for('purchasing.regularization') }}">Regularizare</a>
             <a class="nav-link" href="{{ url_for('purchasing.receipts') }}">Recepții</a>
             <a class="nav-link" href="{{ url_for('purchasing.stock') }}">Stoc</a>
+            <a class="nav-link" href="{{ url_for('purchasing.blocked_invoices') }}">Facturi blocate</a>
           {% endif %}
           {% if current_user.role == 'warehouse' %}
             <a class="nav-link" href="{{ url_for('warehouse.index') }}">Comenzi deschise</a>

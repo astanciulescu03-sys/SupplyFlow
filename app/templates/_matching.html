@@ -1,0 +1,34 @@
+{% if issues %}
+  <h2 class="h5">{{ 'Excepții acceptate la aprobare' if invoice.status == 'approved' else 'Probleme' }}</h2>
+  <ul class="list-group mb-3">
+    {% for issue in issues %}
+      <li class="list-group-item d-flex justify-content-between gap-3 {{ '' if issue.can_override else 'list-group-item-danger' }}">
+        <span><strong>{{ issue_labels[issue.type] }}.</strong> {{ issue.details }}</span>
+        <span class="text-nowrap small">{{ 'permite excepție' if issue.can_override else 'fără excepție' }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if rows %}
+  <h2 class="h5">Comparație cu {{ invoice.order.number }}</h2>
+  <table class="table table-sm">
+    <thead>
+      <tr><th>Produs</th><th class="text-end">Comandat</th><th class="text-end">Acceptat</th><th class="text-end">Deja facturat</th>
+          <th class="text-end">Factura aceasta</th><th class="text-end">Preț comandă ({{ invoice.order.currency }})</th><th class="text-end">Preț factură ({{ invoice.currency }})</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr class="{{ 'table-danger' if invoice.status != 'approved' and row.current > 0 and row.current > row.accepted - row.invoiced }}">
+          <td>{{ row.line.product.sku }} - {{ row.line.product.name }}</td>
+          <td class="text-end">{{ row.line.quantity | qty }}</td>
+          <td class="text-end">{{ row.accepted | qty }}</td>
+          <td class="text-end">{{ row.invoiced | qty }}</td>
+          <td class="text-end">{{ row.current | qty }}</td>
+          <td class="text-end">{{ row.line.unit_price | money }}</td>
+          <td class="text-end">{% for price in row.prices %}{{ price | money }}{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}

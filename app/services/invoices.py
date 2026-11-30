@@ -1,8 +1,7 @@
 """Facturi: introducere, editare, curs, cereri de ștergere.
 
 Cursul se citește înainte de blocarea rândurilor, ca un apel lent la BNR să nu țină blocări.
-Verificarea față de comandă și recepții vine la Pasul 6; până atunci o factură cu curs
-rămâne în starea „blocked”.
+Ordinea blocării: comenzi (după id) -> linii de comandă -> facturi. Verificarea e în matching.py.
 """
 
 import logging
@@ -26,7 +25,7 @@ from ..models import (
     Supplier,
 )
 from ..timeutils import local_today, utcnow
-from . import audit, exchange
+from . import audit, exchange, matching, orders
 from .errors import BusinessError
 
 CENT = Decimal("0.01")
@@ -95,9 +94,32 @@ def _apply_rate(invoice, rate):
     invoice.total_ron = total_ron
 
 
-def _verify(invoice):
-    """Starea unei facturi neaprobate. Pasul 6 înlocuiește asta cu verificarea completă."""
+def _unchecked_status(invoice):
+    """Stare provizorie, fără cantitate rezervată, până la verificare."""
     invoice.status = "blocked" if invoice.exchange_rate is not None else "pending_rate"
+
+
+def _recheck(invoice, locked_orders, actor):
+    for order in locked_orders:
+        matching.recheck_order(order, actor)
+    if invoice.order_id is None:
+        matching.recheck_invoice_without_order(invoice, actor)
+
+
+def _lock_orders(*order_ids):
+    return [orders.lock_order(item) for item in sorted({item for item in order_ids if item})]
+
+
+def _lock_with_order(invoice_id):
+    """Blochează comanda facturii, apoi factura. Întoarce (comenzi blocate, factura)."""
+    row = db.session.execute(db.select(Invoice.order_id).where(Invoice.id == invoice_id)).first()
+    if row is None:
+        raise BusinessError("Factura nu există.")
+    locked = _lock_orders(row.order_id)
+    invoice = lock_invoice(invoice_id)
+    if invoice.order_id != row.order_id:
+        raise BusinessError("Factura s-a schimbat între timp. Reîncărcați pagina.")
+    return locked, invoice
 
 
 # --- validări -----------------------------------------------------------------
@@ -215,13 +237,15 @@ def create_invoice(actor, data):
     actor_id = actor.id
     rate = exchange.get_rate(data.currency, data.invoice_date)
 
+    locked = _lock_orders(data.order_id)
     invoice = Invoice(created_by_id=actor_id, status="pending_rate")
     _fill(invoice, data)
     _apply_rate(invoice, rate)
-    _verify(invoice)
+    _unchecked_status(invoice)
     db.session.add(invoice)
     _flush_unique(actor, data)
     audit.record("invoice_created", "invoice", invoice.id, user=actor, new=_snapshot(invoice))
+    _recheck(invoice, locked, actor)
     db.session.commit()
     return invoice
 
@@ -251,13 +275,15 @@ def update_invoice(actor, invoice_id, data):
         or current.invoice_date != data.invoice_date
         or current.currency != data.currency
     )
-    seen = (current.invoice_date, current.currency, current.exchange_rate)
+    old_order_id = current.order_id
+    seen = (current.invoice_date, current.currency, current.exchange_rate, old_order_id)
     rate = exchange.get_rate(data.currency, data.invoice_date) if needs_rate else None
 
+    locked = _lock_orders(old_order_id, data.order_id)
     invoice = lock_invoice(invoice_id)
     if invoice.status not in EDITABLE_STATUSES:
         raise BusinessError("Doar facturile neaprobate și nerespinse pot fi editate.")
-    if (invoice.invoice_date, invoice.currency, invoice.exchange_rate) != seen:
+    if (invoice.invoice_date, invoice.currency, invoice.exchange_rate, invoice.order_id) != seen:
         raise BusinessError("Factura s-a schimbat între timp. Reîncărcați pagina.")
     if not needs_rate:
         rate = exchange.Rate(invoice.exchange_rate, invoice.rate_date, invoice.rate_source)
@@ -265,9 +291,10 @@ def update_invoice(actor, invoice_id, data):
     old = _snapshot(invoice)
     _fill(invoice, data)
     _apply_rate(invoice, rate)
-    _verify(invoice)
+    _unchecked_status(invoice)  # o factură editată își pierde rezervarea și se verifică din nou
     _flush_unique(actor, data, invoice_id)
     audit.record("invoice_updated", "invoice", invoice.id, user=actor, old=old, new=_snapshot(invoice))
+    _recheck(invoice, locked, actor)
     db.session.commit()
     return invoice
 
@@ -288,14 +315,15 @@ def retry_rates():
             rate = exchange.get_rate(currency, invoice_date)
             if rate is None:
                 continue
-            invoice = lock_invoice(invoice_id)
+            locked, invoice = _lock_with_order(invoice_id)
             if (invoice.status, invoice.currency, invoice.invoice_date) != (
                 "pending_rate", currency, invoice_date
             ):
                 db.session.rollback()
                 continue
             _apply_rate(invoice, rate)
-            _verify(invoice)
+            _unchecked_status(invoice)
+            _recheck(invoice, locked, None)
             audit.record(
                 "invoice_rate_set", "invoice", invoice.id,
                 old={"status": "pending_rate"},
@@ -308,6 +336,84 @@ def retry_rates():
             db.session.rollback()
             log.exception("Cursul nu a putut fi salvat pentru factura %s", invoice_id)
     return solved, len(pending) - solved
+
+
+# --- aprobare și respingere ---------------------------------------------------
+
+
+def approve(actor, invoice_id, reason=None):
+    """Reverifică și aprobă în aceeași tranzacție. Motivul e necesar doar pentru excepție."""
+    reason = (reason or "").strip()
+    if len(reason) > 255:
+        raise BusinessError("Motivul poate avea maximum 255 de caractere.")
+    locked, invoice = _lock_with_order(invoice_id)
+    if invoice.status not in matching.OPEN_STATUSES:
+        raise BusinessError("Factura nu mai poate fi aprobată.")
+    _recheck(invoice, locked, actor)
+
+    def refuse(message):
+        db.session.commit()  # rezultatul reverificării rămâne salvat
+        raise BusinessError(message)
+
+    issues = matching.active_issues(invoice.id)
+    exception = invoice.status == "blocked"
+    if invoice.status == "pending_rate":
+        refuse("Factura nu are încă un curs și nu poate fi aprobată.")
+    if exception:
+        if not all(issue.can_override for issue in issues):
+            refuse("Factura are probleme care nu permit aprobarea, nici cu excepție.")
+        if not reason:
+            refuse("Aprobarea cu excepție cere un motiv.")
+
+    old_status = invoice.status
+    invoice.status = "approved"
+    invoice.approved_by_id = actor.id
+    invoice.approved_at = utcnow()
+    invoice.decision_reason = reason if exception else None
+    audit.record(
+        "invoice_approved", "invoice", invoice.id, user=actor,
+        old={"status": old_status},
+        new={
+            "status": "approved",
+            "exception": exception,
+            "reason": invoice.decision_reason,
+            "issues": [issue.details for issue in issues],
+        },
+    )
+    for order in locked:
+        matching.recheck_order(order, actor)
+    db.session.commit()
+    return invoice
+
+
+def reject(actor, invoice_id, reason):
+    reason = (reason or "").strip()
+    if not reason or len(reason) > 255:
+        raise BusinessError("Respingerea cere un motiv (maximum 255 de caractere).")
+    locked, invoice = _lock_with_order(invoice_id)
+    if invoice.status not in matching.OPEN_STATUSES:
+        raise BusinessError("Factura nu mai poate fi respinsă.")
+    old_status = invoice.status
+    invoice.status = "rejected"
+    invoice.decision_reason = reason
+    matching.close_issues(invoice)
+    audit.record("invoice_rejected", "invoice", invoice.id, user=actor,
+                 old={"status": old_status}, new={"status": "rejected", "reason": reason})
+    for order in locked:
+        matching.recheck_order(order, actor)
+    db.session.commit()
+    return invoice
+
+
+def blocked_invoices():
+    """Pentru Achiziții: doar facturile blocate, în citire."""
+    query = (
+        db.select(Invoice)
+        .where(Invoice.status == "blocked")
+        .options(selectinload(Invoice.supplier), selectinload(Invoice.order))
+        .order_by(Invoice.id)
+    )
+    return [(invoice, matching.active_issues(invoice.id)) for invoice in db.session.execute(query).scalars()]
 
 
 # --- cereri de ștergere -------------------------------------------------------
@@ -346,7 +452,7 @@ def decide_cancel(actor, request_id, approve):
     ).scalar_one_or_none()
     if invoice_id is None:
         raise BusinessError("Cererea nu există.")
-    invoice = lock_invoice(invoice_id)
+    locked, invoice = _lock_with_order(invoice_id)
     request = db.session.get(
         InvoiceCancelRequest, request_id, with_for_update=True, populate_existing=True
     )
@@ -362,6 +468,9 @@ def decide_cancel(actor, request_id, approve):
     if approve:
         invoice.status = "cancelled"
         invoice.number_key = None  # numărul poate fi folosit din nou
+        matching.close_issues(invoice)
+        for order in locked:
+            matching.recheck_order(order, actor)  # cantitatea eliberată poate debloca alte facturi
     audit.record(
         "invoice_cancel_approved" if approve else "invoice_cancel_refused",
         "invoice", invoice.id, user=actor,

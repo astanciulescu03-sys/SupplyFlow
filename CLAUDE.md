@@ -87,7 +87,9 @@ Aplicație web internă. Cerințe obligatorii:
 - `PRICE_TOLERANCE` este o sumă pe unitate, în moneda comenzii, în ambele sensuri.
 - O factură `ready` își păstrează cantitatea: una mai veche, deblocată mai târziu, nu i-o ia.
 - O factură fără curs rămâne `pending_rate`, cu problemele afișate. Respingerea cere motiv.
-- Stări: pending_rate, blocked, ready, approved, rejected, cancelled. O factură pending_rate primește și verificările de potrivire, dar nu poate fi aprobată până are curs.
+- Stări: pending_rate, blocked, ready, approved, rejected, cancelled.
+- Dacă marfa acceptată scade, facturile `ready` își păstrează cantitatea în ordinea introducerii. O factură editată își pierde rezervarea și se verifică din nou.
+- Reverificare și după editarea sau anularea unei comenzi. O factură pending_rate primește și verificările de potrivire, dar nu poate fi aprobată până are curs.
 - Cantitate disponibilă pe linia de comandă = acceptat - cantități din facturile ready și approved. Facturile blocked, rejected și pending_rate nu consumă cantitate. La reverificare, factura curentă nu se numără pe ea însăși. Mai multe linii din aceeași factură pe aceeași linie de comandă se adună.
 - Facturile se reverifică în ordinea introducerii, după fiecare recepție, decizie sau anulare. O factură approved nu se reverifică.
 

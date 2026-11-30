@@ -4,7 +4,7 @@ from flask_login import current_user
 from ..extensions import db
 from ..models import CURRENCIES, EDITABLE_STATUSES, Invoice, PurchaseOrder, Receipt, Supplier
 from ..security import role_required
-from ..services import catalog, invoices, orders, receiving
+from ..services import catalog, invoices, matching, orders, receiving
 from ..services.errors import BusinessError
 from ..services.numbers import parse_money, parse_price, parse_quantity, parse_vat_rate
 from ..timeutils import local_today
@@ -120,7 +120,39 @@ def invoice_detail(invoice_id):
         computed=invoices.computed_totals(invoice.lines),
         editable=invoice.status in EDITABLE_STATUSES,
         cancel_request=invoices.open_cancel_request(invoice_id),
+        decidable=invoice.status in matching.OPEN_STATUSES,
+        issues=matching.active_issues(invoice_id),
+        issue_labels=matching.ISSUE_LABELS,
+        rows=matching.comparison(invoice),
     )
+
+
+def _decide(invoice_id, action, success):
+    get_or_404(Invoice, invoice_id)
+    try:
+        action()
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash(success, "success")
+    return redirect(url_for("accounting.invoice_detail", invoice_id=invoice_id))
+
+
+@bp.post("/facturi/<int:invoice_id>/aprobare")
+@role_required("accounting")
+def approve_invoice(invoice_id):
+    reason = request.form.get("reason")
+    return _decide(invoice_id, lambda: invoices.approve(current_user, invoice_id, reason),
+                   "Factura a fost aprobată.")
+
+
+@bp.post("/facturi/<int:invoice_id>/respingere")
+@role_required("accounting")
+def reject_invoice(invoice_id):
+    reason = request.form.get("reason")
+    return _decide(invoice_id, lambda: invoices.reject(current_user, invoice_id, reason),
+                   "Factura a fost respinsă.")
 
 
 @bp.route("/facturi/<int:invoice_id>/editare", methods=["GET", "POST"])

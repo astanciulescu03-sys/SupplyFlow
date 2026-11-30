@@ -181,6 +181,12 @@ def _snapshot(order, lines):
 # --- modificări ---------------------------------------------------------------
 
 
+def _recheck_invoices(order, actor):
+    from . import matching  # import local: matching folosește acest modul
+
+    matching.recheck_order(order, actor)
+
+
 def lock_order(order_id):
     """Blochează comanda și liniile ei și le recitește cu date actuale."""
     order = db.session.get(PurchaseOrder, order_id, with_for_update=True, populate_existing=True)
@@ -293,6 +299,7 @@ def update_order(actor, order_id, *, supplier_id, order_date, expected_date, cur
     new = _snapshot(order, kept)
     if new != old:
         audit.record("order_updated", "purchase_order", order.id, user=actor, old=old, new=new)
+    _recheck_invoices(order, actor)
     db.session.commit()
     return order
 
@@ -326,6 +333,7 @@ def cancel_order(actor, order_id, reason):
         "order_cancelled", "purchase_order", order.id, user=actor,
         old={"status": old_status}, new={"status": "cancelled", "reason": reason},
     )
+    _recheck_invoices(order, actor)
     db.session.commit()
     return order
 
