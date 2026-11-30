@@ -3,7 +3,8 @@
 import click
 from flask.cli import with_appcontext
 
-from .services import invoices, notifications, users
+from .services import demo, invoices, notifications, users
+from .services.errors import BusinessError
 
 
 @click.command("create-admin")
@@ -58,8 +59,21 @@ def send_digest(dry_run):
         raise SystemExit(1)
 
 
+@click.command("seed-demo")
+@click.password_option("--password", prompt="Parola pentru conturile demo", confirmation_prompt="Repetați parola")
+@with_appcontext
+def seed_demo(password):
+    """Conturi și date demonstrative. Doar pentru mediu demo, într-o bază goală."""
+    try:
+        demo.seed(password)
+    except (BusinessError, users.UserError) as error:
+        raise click.ClickException(str(error)) from None
+    click.echo("Date demo create. Conturi: " + ", ".join(email for _, email, _ in demo.ACCOUNTS))
+
+
 def register_commands(app):
     app.cli.add_command(create_admin)
     app.cli.add_command(reset_password)
     app.cli.add_command(retry_rates)
     app.cli.add_command(send_digest)
+    app.cli.add_command(seed_demo)
