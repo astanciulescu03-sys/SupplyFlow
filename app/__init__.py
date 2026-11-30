@@ -28,6 +28,19 @@ def create_app(config_name="development"):
     def local_time(value):
         return to_local(value).strftime("%d.%m.%Y %H:%M:%S") if value else ""
 
+    @app.template_filter("qty")
+    def qty(value):
+        text = f"{value:.3f}".rstrip("0").rstrip(".")
+        return text.replace(".", ",")
+
+    @app.template_filter("money")
+    def money(value):
+        return f"{value:.2f}".replace(".", ",")
+
+    @app.template_filter("ro_date")
+    def ro_date(value):
+        return value.strftime("%d.%m.%Y")
+
     def error_page(code, message):
         return render_template("error.html", code=code, message=message), code
 

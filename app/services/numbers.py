@@ -1,0 +1,32 @@
+"""Citirea cantităților și prețurilor introduse de utilizator, direct în Decimal.
+
+Se acceptă virgulă sau punct ca separator zecimal, fără separator de mii. Valorile cu prea
+multe zecimale sunt refuzate, nu rotunjite pe ascuns.
+"""
+
+import re
+from decimal import Decimal
+
+from .errors import BusinessError
+
+_QUANTITY = re.compile(r"[0-9]{1,9}([.,][0-9]{1,3})?")  # Numeric(12,3)
+_PRICE = re.compile(r"[0-9]{1,10}([.,][0-9]{1,2})?")  # Numeric(12,2)
+
+
+def _parse(text, pattern, message):
+    text = (text or "").strip()
+    if not pattern.fullmatch(text):
+        raise BusinessError(message)
+    return Decimal(text.replace(",", "."))
+
+
+def parse_quantity(text):
+    message = "Cantitatea trebuie să fie un număr mai mare ca 0, cu cel mult 3 zecimale."
+    value = _parse(text, _QUANTITY, message)
+    if value <= 0:
+        raise BusinessError(message)
+    return value
+
+
+def parse_price(text):
+    return _parse(text, _PRICE, "Prețul trebuie să fie un număr de la 0 în sus, cu cel mult 2 zecimale.")

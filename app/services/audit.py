@@ -21,6 +21,15 @@ ACTION_LABELS = {
     "user_activated": "utilizator reactivat",
     "password_reset_requested": "cerere de resetare parolă",
     "password_reset": "parolă resetată",
+    "supplier_created": "furnizor creat",
+    "supplier_updated": "furnizor modificat",
+    "product_created": "produs creat",
+    "product_updated": "produs modificat",
+    "order_created": "comandă creată",
+    "order_updated": "comandă modificată",
+    "order_cancelled": "comandă anulată",
+    "order_line_closed": "linie de comandă închisă",
+    "order_line_reopened": "linie de comandă redeschisă",
 }
 
 

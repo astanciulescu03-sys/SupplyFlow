@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Comenzi</h1>
+    <a class="btn btn-primary" href="{{ url_for('purchasing.new_order') }}">Comandă nouă</a>
+  </div>
+  <table class="table align-middle">
+    <thead><tr><th>Număr</th><th>Furnizor</th><th>Data</th><th>Așteptată</th><th>Monedă</th><th>Stare</th></tr></thead>
+    <tbody>
+      {% for order in orders %}
+        <tr>
+          <td><a href="{{ url_for('purchasing.order_detail', order_id=order.id) }}">{{ order.number }}</a></td>
+          <td>{{ order.supplier.name }}</td>
+          <td>{{ order.order_date | ro_date }}</td>
+          <td>{{ order.expected_date | ro_date }}</td>
+          <td>{{ order.currency }}</td>
+          <td>
+            {{ order.status_label }}
+            {% if order.id in overdue_ids %}<span class="badge text-bg-danger">întârziată</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există comenzi.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

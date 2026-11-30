@@ -15,6 +15,11 @@ def to_local(value):
     return value.replace(tzinfo=timezone.utc).astimezone(LOCAL_ZONE)
 
 
+def local_today(now_utc=None):
+    """Data de azi în București (nu data UTC)."""
+    return to_local(now_utc or utcnow()).date()
+
+
 def local_day_start_utc(day: date):
     """Începutul unei zile din București, exprimat în UTC."""
     start = datetime.combine(day, time.min, tzinfo=LOCAL_ZONE)

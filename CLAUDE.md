@@ -58,6 +58,15 @@ Aplicație web internă. Cerințe obligatorii:
 - Stocul este suma mișcărilor de stoc. Nu există un câmp de stoc editabil.
 - O recepție greșită se corectează prin anulare cu motiv și mișcare inversă, apoi se reverifică facturile. Dacă marfa e deja acoperită de o factură aprobată, anularea e refuzată.
 
+- Numărul comenzii se generează automat: `PO-<anul comenzii>-0001`.
+- Data așteptată nu poate fi înaintea datei comenzii.
+- La o comandă cu recepții se mai poate schimba doar data așteptată.
+- Anularea comenzii cere motiv. O linie închisă poate fi redeschisă.
+- O comandă `received` nu se editează complet (se redeschide întâi o linie).
+- Furnizorii și produsele se editează, dar nu se șterg.
+- La editarea unei comenzi fără recepții se pot scoate linii; valorile vechi rămân în audit. "Documentele nu se șterg" se aplică comenzii.
+- Data comenzii poate fi în viitor.
+
 ### Facturi
 - O factură se leagă de cel mult o comandă a aceluiași furnizor. O comandă poate avea mai multe facturi.
 - Prețurile unitare sunt fără TVA. Fiecare linie are cota ei de TVA.

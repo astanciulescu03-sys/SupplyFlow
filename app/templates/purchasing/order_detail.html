@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% set cancelled = order.status == 'cancelled' %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">{{ order.number }} <span class="badge text-bg-secondary">{{ order.status_label }}</span></h1>
+    {% if not cancelled and not has_receipts and order.status != 'received' %}
+      <a class="btn btn-outline-primary" href="{{ url_for('purchasing.edit_order', order_id=order.id) }}">Editează</a>
+    {% endif %}
+  </div>
+
+  <dl class="row">
+    <dt class="col-sm-3">Furnizor</dt><dd class="col-sm-9">{{ order.supplier.name }}</dd>
+    <dt class="col-sm-3">Data comenzii</dt><dd class="col-sm-9">{{ order.order_date | ro_date }}</dd>
+    <dt class="col-sm-3">Data așteptată</dt><dd class="col-sm-9">{{ order.expected_date | ro_date }}</dd>
+    <dt class="col-sm-3">Monedă</dt><dd class="col-sm-9">{{ order.currency }}</dd>
+    <dt class="col-sm-3">Creată de</dt><dd class="col-sm-9">{{ order.created_by.name }}, {{ order.created_at | local_time }}</dd>
+    {% if cancelled %}<dt class="col-sm-3">Motivul anulării</dt><dd class="col-sm-9">{{ order.cancel_reason }}</dd>{% endif %}
+  </dl>
+
+  <table class="table align-middle">
+    <thead><tr><th>Produs</th><th>Comandat</th><th>Acceptat</th><th>Rest</th><th>Preț unitar</th><th>Linie</th></tr></thead>
+    <tbody>
+      {% for line in order.lines %}
+        {% set rest = remaining[line.id] %}
+        <tr>
+          <td>{{ line.product.sku }} - {{ line.product.name }}</td>
+          <td>{{ line.quantity | qty }} {{ line.product.unit }}</td>
+          <td>{{ accepted.get(line.id, 0) | qty }}</td>
+          <td>
+            {{ rest | qty }}
+            {% if not cancelled and not line.closed_reason and rest > 0 and order.expected_date < today %}
+              <span class="badge text-bg-danger">întârziată</span>
+            {% endif %}
+          </td>
+          <td>{{ line.unit_price | money }}</td>
+          <td>
+            {% if line.closed_reason %}
+              <div>Închisă: {{ line.closed_reason }}</div>
+              {% if not cancelled %}
+                <form method="post" action="{{ url_for('purchasing.reopen_line', line_id=line.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-secondary">Redeschide</button>
+                </form>
+              {% endif %}
+            {% elif not cancelled and rest > 0 %}
+              <form class="d-flex gap-2" method="post" action="{{ url_for('purchasing.close_line', line_id=line.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="form-control form-control-sm" name="reason" placeholder="Motiv" maxlength="255" required aria-label="Motivul închiderii">
+                <button class="btn btn-sm btn-outline-warning text-nowrap">Închide linia</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if not cancelled %}
+    <div class="row g-4">
+      <div class="col-md-5">
+        <h2 class="h5">Schimbă data așteptată</h2>
+        <form class="d-flex gap-2" method="post" action="{{ url_for('purchasing.change_expected_date', order_id=order.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control" type="date" name="expected_date" value="{{ order.expected_date.isoformat() }}" min="{{ order.order_date.isoformat() }}" required aria-label="Data așteptată">
+          <button class="btn btn-outline-primary">Salvează</button>
+        </form>
+      </div>
+      {% if not has_receipts %}
+        <div class="col-md-7">
+          <h2 class="h5">Anulează comanda</h2>
+          <form class="d-flex gap-2" method="post" action="{{ url_for('purchasing.cancel_order', order_id=order.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="form-control" name="reason" placeholder="Motiv" maxlength="255" required aria-label="Motivul anulării">
+            <button class="btn btn-outline-danger text-nowrap">Anulează comanda</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Linii întârziate</h1>
+  <p>Termen depășit față de {{ today | ro_date }}, cu cantitate rămasă de primit.</p>
+  <table class="table align-middle">
+    <thead><tr><th>Comandă</th><th>Furnizor</th><th>Produs</th><th>Așteptată</th><th>Zile întârziere</th><th>Rest</th></tr></thead>
+    <tbody>
+      {% for line, rest in rows %}
+        <tr>
+          <td><a href="{{ url_for('purchasing.order_detail', order_id=line.order_id) }}">{{ line.order.number }}</a></td>
+          <td>{{ line.order.supplier.name }}</td>
+          <td>{{ line.product.name }}</td>
+          <td>{{ line.order.expected_date | ro_date }}</td>
+          <td>{{ (today - line.order.expected_date).days }}</td>
+          <td>{{ rest | qty }} {{ line.product.unit }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există întârzieri.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

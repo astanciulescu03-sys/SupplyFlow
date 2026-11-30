@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Furnizori</h1>
+    <a class="btn btn-primary" href="{{ url_for('purchasing.supplier_form') }}">Furnizor nou</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Nume</th><th>Cod fiscal</th><th>Email</th><th></th></tr></thead>
+    <tbody>
+      {% for supplier in suppliers %}
+        <tr>
+          <td>{{ supplier.name }}</td>
+          <td>{{ supplier.tax_id }}</td>
+          <td>{{ supplier.email or '' }}</td>
+          <td><a href="{{ url_for('purchasing.supplier_form', supplier_id=supplier.id) }}">Editează</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">Nu există furnizori.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

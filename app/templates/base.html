@@ -14,6 +14,12 @@
       <a class="navbar-brand" href="{{ url_for('main.index') }}">Flux de aprovizionare</a>
       {% if current_user.is_authenticated %}
         <div class="navbar-nav flex-row gap-3 me-auto">
+          {% if current_user.role == 'purchasing' %}
+            <a class="nav-link" href="{{ url_for('purchasing.index') }}">Comenzi</a>
+            <a class="nav-link" href="{{ url_for('purchasing.overdue') }}">Întârziate</a>
+            <a class="nav-link" href="{{ url_for('purchasing.suppliers') }}">Furnizori</a>
+            <a class="nav-link" href="{{ url_for('purchasing.products') }}">Produse</a>
+          {% endif %}
           {% if current_user.role == 'admin' %}
             <a class="nav-link" href="{{ url_for('admin.users_list') }}">Utilizatori</a>
             <a class="nav-link" href="{{ url_for('admin.audit_log') }}">Jurnal de audit</a>

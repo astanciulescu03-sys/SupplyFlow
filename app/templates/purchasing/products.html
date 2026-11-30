@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Produse</h1>
+    <a class="btn btn-primary" href="{{ url_for('purchasing.product_form') }}">Produs nou</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Cod</th><th>Denumire</th><th>Unitate</th><th></th></tr></thead>
+    <tbody>
+      {% for product in products %}
+        <tr>
+          <td>{{ product.sku }}</td>
+          <td>{{ product.name }}</td>
+          <td>{{ product.unit }}</td>
+          <td><a href="{{ url_for('purchasing.product_form', product_id=product.id) }}">Editează</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">Nu există produse.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

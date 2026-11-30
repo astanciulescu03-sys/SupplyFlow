@@ -1,11 +1,265 @@
-from flask import Blueprint, render_template
+from datetime import date
 
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user
+
+from ..extensions import db
+from ..models import CURRENCIES, Product, PurchaseOrder, PurchaseOrderLine, Supplier
 from ..security import role_required
+from ..services import catalog, orders
+from ..services.errors import BusinessError
+from ..services.numbers import parse_price, parse_quantity
+from ..timeutils import local_today
 
 bp = Blueprint("purchasing", __name__, url_prefix="/achizitii")
+
+
+def _int(value):
+    return int(value) if value and value.isascii() and value.isdecimal() else None
+
+
+def _date(value):
+    try:
+        return date.fromisoformat(value or "")
+    except ValueError:
+        return None
+
+
+def _get_or_404(model, item_id):
+    return db.session.get(model, item_id) or abort(404)
+
+
+# --- comenzi ------------------------------------------------------------------
 
 
 @bp.get("/")
 @role_required("purchasing")
 def index():
-    return render_template("placeholder.html", title="Achiziții")
+    today = local_today()
+    overdue = orders.overdue_lines(today)
+    return render_template(
+        "purchasing/orders.html",
+        orders=orders.list_orders(),
+        overdue_ids={line.order_id for line, _ in overdue},
+    )
+
+
+@bp.get("/intarziate")
+@role_required("purchasing")
+def overdue():
+    today = local_today()
+    return render_template("purchasing/overdue.html", rows=orders.overdue_lines(today), today=today)
+
+
+def _form_rows():
+    """Liniile trimise din formular; rândurile complet goale se ignoră."""
+    columns = [request.form.getlist(name) for name in ("line_id", "product_id", "quantity", "unit_price")]
+    if len({len(column) for column in columns}) != 1:
+        abort(400)
+    rows = [dict(zip(("id", "product_id", "quantity", "unit_price"), values)) for values in zip(*columns)]
+    return [row for row in rows if any(row[key].strip() for key in ("product_id", "quantity", "unit_price"))]
+
+
+def _order_data(rows):
+    lines = [
+        orders.LineData(
+            id=_int(row["id"]),
+            product_id=_int(row["product_id"]),
+            quantity=parse_quantity(row["quantity"]),
+            unit_price=parse_price(row["unit_price"]),
+        )
+        for row in rows
+    ]
+    return {
+        "supplier_id": _int(request.form.get("supplier_id")),
+        "order_date": _date(request.form.get("order_date")),
+        "expected_date": _date(request.form.get("expected_date")),
+        "currency": request.form.get("currency"),
+        "lines": lines,
+    }
+
+
+def _order_form(order, values, rows):
+    return render_template(
+        "purchasing/order_form.html",
+        order=order,
+        values=values,
+        rows=rows or [{"id": "", "product_id": "", "quantity": "", "unit_price": ""}],
+        suppliers=catalog.all_suppliers(),
+        products=catalog.all_products(),
+        currencies=CURRENCIES,
+    )
+
+
+@bp.route("/comenzi/noua", methods=["GET", "POST"])
+@role_required("purchasing")
+def new_order():
+    if request.method == "POST":
+        rows = _form_rows()
+        try:
+            order = orders.create_order(current_user, **_order_data(rows))
+        except BusinessError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+            return _order_form(None, request.form, rows)
+        flash(f"Comanda {order.number} a fost creată.", "success")
+        return redirect(url_for("purchasing.order_detail", order_id=order.id))
+    return _order_form(None, {"order_date": local_today().isoformat(), "currency": "RON"}, [])
+
+
+@bp.get("/comenzi/<int:order_id>")
+@role_required("purchasing")
+def order_detail(order_id):
+    order = _get_or_404(PurchaseOrder, order_id)
+    accepted = orders.accepted_quantities([line.id for line in order.lines])
+    return render_template(
+        "purchasing/order_detail.html",
+        order=order,
+        accepted=accepted,
+        remaining={line.id: orders.remaining_quantity(line, accepted) for line in order.lines},
+        has_receipts=orders.has_receipts(order),
+        today=local_today(),
+    )
+
+
+@bp.route("/comenzi/<int:order_id>/editare", methods=["GET", "POST"])
+@role_required("purchasing")
+def edit_order(order_id):
+    order = _get_or_404(PurchaseOrder, order_id)
+    if order.status == "cancelled":
+        flash("Comanda este anulată.", "danger")
+        return redirect(url_for("purchasing.order_detail", order_id=order_id))
+    if orders.has_receipts(order) or order.status == "received":
+        flash("Pentru această comandă se poate schimba doar data așteptată.", "info")
+        return redirect(url_for("purchasing.order_detail", order_id=order_id))
+
+    if request.method == "POST":
+        rows = _form_rows()
+        try:
+            orders.update_order(current_user, order_id, **_order_data(rows))
+        except BusinessError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+            return _order_form(db.session.get(PurchaseOrder, order_id), request.form, rows)
+        flash("Comanda a fost modificată.", "success")
+        return redirect(url_for("purchasing.order_detail", order_id=order_id))
+
+    values = {
+        "supplier_id": str(order.supplier_id),
+        "order_date": order.order_date.isoformat(),
+        "expected_date": order.expected_date.isoformat(),
+        "currency": order.currency,
+    }
+    rows = [
+        {
+            "id": str(line.id),
+            "product_id": str(line.product_id),
+            "quantity": f"{line.quantity:.3f}",
+            "unit_price": f"{line.unit_price:.2f}",
+        }
+        for line in order.lines
+    ]
+    return _order_form(order, values, rows)
+
+
+def _run(order_id, action, success):
+    """Rulează o acțiune din pagina comenzii și revine la ea cu un mesaj."""
+    try:
+        action()
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash(success, "success")
+    return redirect(url_for("purchasing.order_detail", order_id=order_id))
+
+
+@bp.post("/comenzi/<int:order_id>/data")
+@role_required("purchasing")
+def change_expected_date(order_id):
+    _get_or_404(PurchaseOrder, order_id)
+    expected = _date(request.form.get("expected_date"))
+    return _run(order_id, lambda: orders.change_expected_date(current_user, order_id, expected),
+                "Data așteptată a fost modificată.")
+
+
+@bp.post("/comenzi/<int:order_id>/anulare")
+@role_required("purchasing")
+def cancel_order(order_id):
+    _get_or_404(PurchaseOrder, order_id)
+    reason = request.form.get("reason")
+    return _run(order_id, lambda: orders.cancel_order(current_user, order_id, reason),
+                "Comanda a fost anulată.")
+
+
+@bp.post("/linii/<int:line_id>/inchide")
+@role_required("purchasing")
+def close_line(line_id):
+    order_id = _get_or_404(PurchaseOrderLine, line_id).order_id
+    reason = request.form.get("reason")
+    return _run(order_id, lambda: orders.close_line(current_user, line_id, reason),
+                "Linia a fost închisă.")
+
+
+@bp.post("/linii/<int:line_id>/redeschide")
+@role_required("purchasing")
+def reopen_line(line_id):
+    order_id = _get_or_404(PurchaseOrderLine, line_id).order_id
+    return _run(order_id, lambda: orders.reopen_line(current_user, line_id),
+                "Linia a fost redeschisă.")
+
+
+# --- furnizori și produse -----------------------------------------------------
+
+
+@bp.get("/furnizori")
+@role_required("purchasing")
+def suppliers():
+    return render_template("purchasing/suppliers.html", suppliers=catalog.all_suppliers())
+
+
+@bp.get("/produse")
+@role_required("purchasing")
+def products():
+    return render_template("purchasing/products.html", products=catalog.all_products())
+
+
+def _catalog_form(model, item_id, fields, title, save, back):
+    item = _get_or_404(model, item_id) if item_id is not None else None
+    values = {name: (getattr(item, name) or "") if item else "" for name, *_ in fields}
+    if request.method == "POST":
+        values = {name: request.form.get(name, "") for name, *_ in fields}
+        try:
+            save(current_user, item_id, **values)
+        except BusinessError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+        else:
+            flash("Salvat.", "success")
+            return redirect(url_for(back))
+    return render_template(
+        "purchasing/catalog_form.html", title=title, fields=fields, values=values, back=url_for(back)
+    )
+
+
+# (nume câmp, etichetă, obligatoriu)
+SUPPLIER_FIELDS = [("name", "Nume", True), ("tax_id", "Cod fiscal", True), ("email", "Email", False)]
+PRODUCT_FIELDS = [("sku", "Cod produs", True), ("name", "Denumire", True), ("unit", "Unitate de măsură", True)]
+
+
+@bp.route("/furnizori/nou", methods=["GET", "POST"], defaults={"supplier_id": None})
+@bp.route("/furnizori/<int:supplier_id>", methods=["GET", "POST"])
+@role_required("purchasing")
+def supplier_form(supplier_id):
+    title = "Furnizor nou" if supplier_id is None else "Editare furnizor"
+    return _catalog_form(Supplier, supplier_id, SUPPLIER_FIELDS, title,
+                         catalog.save_supplier, "purchasing.suppliers")
+
+
+@bp.route("/produse/nou", methods=["GET", "POST"], defaults={"product_id": None})
+@bp.route("/produse/<int:product_id>", methods=["GET", "POST"])
+@role_required("purchasing")
+def product_form(product_id):
+    title = "Produs nou" if product_id is None else "Editare produs"
+    return _catalog_form(Product, product_id, PRODUCT_FIELDS, title,
+                         catalog.save_product, "purchasing.products")
