@@ -1,0 +1,98 @@
+# CLAUDE.md: Flux de aprovizionare
+
+## Contextul și cerințele
+O firmă are un depozit și trei echipe fără sistem comun: Achiziții (comandă pe email, urmăresc în Excel), Depozit (numără marfa pe hârtie) și Contabilitate (primește facturi și nu știe ce a sosit).
+Probleme: se plătesc facturi pentru marfă nesosită, se ratează facturi greșite, stocul nu e cunoscut, întârzierile se observă târziu. Marfa poate veni parțial, în tranșe sau necomandată.
+
+Aplicație web internă. Cerințe obligatorii:
+1. Fiecare echipă are contul ei și vede doar ce o privește. Orice acțiune poate fi urmărită (cine, ce, când).
+2. Emailuri periodice către persoanele care trebuie să afle ce întârzie și ce e blocat.
+3. Facturi în RON sau EUR, convertite la cursul din ziua facturii, luat automat dintr-o sursă publică.
+4. Livrare într-un repository Git.
+
+## Stack
+- Python, Flask (application factory + blueprints), Jinja2 + Bootstrap
+- MySQL 8.4 (InnoDB, utf8mb4), SQLAlchemy prin Flask-SQLAlchemy, Flask-Migrate, PyMySQL, cryptography
+- Flask-Login, Flask-WTF (CSRF), hash de parole din Werkzeug
+- Configurare din `.env` (python-dotenv), requests pentru BNR, defusedxml pentru XML
+- pytest
+- Windows, cu MySQL instalat local. Fără Docker: nu crea Dockerfile sau fișiere Docker Compose.
+
+## Reguli de cod
+- Logica de business stă în `app/services/`. Rutele validează, verifică drepturile și apelează servicii.
+- Bani: `Numeric(12,2)`. Cantități: `Numeric(12,3)`. Curs: `Numeric(12,4)`. Doar `Decimal`, niciodată `float`. Rotunjire `ROUND_HALF_UP` la 2 zecimale.
+- Timpii se salvează în UTC și se afișează în Europe/Bucharest. "Azi" pentru facturi și întârzieri se calculează în Europe/Bucharest.
+- Drepturile se verifică pe server la fiecare rută. Depozitul nu primește prețuri în HTML sau în orice alt răspuns.
+- Fiecare modificare de date scrie în jurnalul de audit în aceeași tranzacție. Jurnalul nu se editează și nu se șterge din aplicație.
+- Documentele nu se șterg, se anulează.
+- Recepțiile, reverificarea și aprobarea facturilor blochează rândurile implicate (`SELECT ... FOR UPDATE`, în ordine fixă), ca două cereri simultane să nu plătească aceeași marfă. Atenție la izolarea implicită `REPEATABLE READ` din MySQL: cantitățile se citesc după blocare, cu date actuale.
+- Schimbările de schemă se fac doar prin migrări.
+- Fără secrete în cod sau în Git. `.env` este în `.gitignore`, iar `.env.example` are valori fictive.
+- Identificatorii din cod sunt în engleză. Interfața, emailurile și README sunt în română.
+
+## Roluri
+| Rol | Poate | Vede |
+|---|---|---|
+| purchasing | furnizori, produse, comenzi, închidere linii, decizii pentru marfă în plus sau necomandată | comenzi, prețuri, recepții, stoc, întârzieri, facturi blocate (citire) |
+| warehouse | înregistrează recepții | comenzi deschise fără prețuri, recepții, stoc |
+| accounting | introduce facturi, aprobă sau respinge | facturi, comenzile și recepțiile legate (citire) |
+| admin | utilizatori | utilizatori, jurnal de audit |
+
+## Reguli de business (presupuneri, de trecut în README)
+
+### Comenzi și recepții
+- O comandă are mai multe linii și poate primi mai multe recepții. Stări: open, partially_received, received, cancelled.
+- Cantitatea rămasă = comandat - acceptat, minimum 0. Achizițiile pot închide o linie cu motiv; linia închisă nu mai apare ca întârziată. O comandă cu toate liniile primite sau închise devine received.
+- La recepție, cantitatea până la restul comandat se acceptă automat. Surplusul și marfa necomandată se salvează ca linii separate, în starea pending, fără să intre în stoc.
+- Achizițiile decid pentru o linie pending: accept (intră în stoc) sau reject (retur), cu motiv.
+- Marfa necomandată acceptată poate fi facturată doar după ce Achizițiile creează o comandă de regularizare și leagă linia de recepție de o linie din ea.
+- Dacă produsul nu există în catalog, Depozitul scrie o descriere. Achizițiile asociază sau creează produsul înainte de accept.
+- Stocul este suma mișcărilor de stoc. Nu există un câmp de stoc editabil.
+- O recepție greșită se corectează prin anulare cu motiv și mișcare inversă, apoi se reverifică facturile. Dacă marfa e deja acoperită de o factură aprobată, anularea e refuzată.
+
+### Facturi
+- O factură se leagă de cel mult o comandă a aceluiași furnizor. O comandă poate avea mai multe facturi.
+- Prețurile unitare sunt fără TVA. Fiecare linie are cota ei de TVA.
+- (furnizor, număr normalizat) este unic în baza de date. Dublura este refuzată la salvare, cu mesaj clar, și încercarea intră în audit.
+- Data facturii nu poate fi în viitor.
+- Stări: pending_rate, blocked, ready, approved, rejected. O factură pending_rate primește și verificările de potrivire, dar nu poate fi aprobată până are curs.
+- Cantitate disponibilă pe linia de comandă = acceptat - cantități din facturile ready și approved. Facturile blocked, rejected și pending_rate nu consumă cantitate. La reverificare, factura curentă nu se numără pe ea însăși. Mai multe linii din aceeași factură pe aceeași linie de comandă se adună.
+- Facturile se reverifică în ordinea introducerii, după fiecare recepție, decizie sau anulare. O factură approved nu se reverifică.
+
+| Problemă | Rezultat | Aprobare cu excepție |
+|---|---|---|
+| Fără comandă sau linie fără linie de comandă | blocked | NU |
+| Cantitate mai mare decât cea disponibilă | blocked | NU |
+| Preț diferit peste `PRICE_TOLERANCE` (implicit 0) | blocked | Da, accounting, cu motiv |
+| Monedă diferită de a comenzii (prețurile nu se compară automat) | blocked | Da, cu motiv |
+| Total net, TVA sau total diferit de calculul din linii (toleranță 0.01) | blocked | Da, cu motiv |
+
+Excepția e posibilă doar dacă TOATE problemele active o permit și există curs. Factura aprobată prin excepție consumă cantitate.
+
+### Curs valutar (BNR)
+- Pentru RON cursul este 1. Pentru EUR se ia ultimul curs publicat până la data facturii, inclusiv.
+- Dacă data facturii este azi, într-o zi lucrătoare, și cursul de azi lipsește, factura rămâne pending_rate. În weekend se ia ultimul curs publicat.
+- Dacă BNR nu răspunde sau răspunsul e invalid: pending_rate și reîncercare. Nu se folosește niciodată un curs presupus.
+- Pentru date vechi se folosește arhiva anuală. La început de an, dacă nu există curs până la data cerută, se caută în anul anterior.
+- Pe factură se salvează cursul, data cursului, sursa și totalul în RON. Nu se recalculează ulterior.
+- Verifică adresele XML pe site-ul BNR înainte de implementare. Fluxul zilnic cunoscut este https://www.bnr.ro/nbrfxrates.xml (s-ar putea să redirecționeze spre curs.bnr.ro). Parserul nu trebuie să depindă de schema din namespace (http sau https).
+- Ține cont de atributul `multiplier`.
+
+### Notificări
+| Eveniment | Destinatar |
+|---|---|
+| Linie de comandă cu termen depășit și cantitate rămasă | purchasing |
+| Linie de recepție pending | purchasing |
+| Factură blocked, cu motivele | accounting și purchasing |
+| Factură pending_rate de mai mult de o zi lucrătoare | accounting |
+
+- Un email sumar pe zi pentru fiecare utilizator activ care are ceva de văzut. Nu se trimit emailuri goale.
+- Fiecare rând se repetă zilnic până se rezolvă.
+- Unicitate pe (utilizator, data sumarului) în baza de date. O rulare repetată nu trimite dubluri, iar un eșec poate fi reîncercat.
+- Eroarea la un destinatar nu îi oprește pe ceilalți.
+
+## Mod de lucru
+- Lucrează la un singur pas din PLAN.md. Prezintă întâi planul scurt și așteaptă confirmarea.
+- La final rulează testele, spune ce ai verificat și ce nu, și explică deciziile importante pe scurt.
+- Nu trece la pasul următor și nu face commit fără confirmarea mea.
+- Dacă o regulă e neclară sau contradictorie, întreabă. Nu inventa reguli noi.
