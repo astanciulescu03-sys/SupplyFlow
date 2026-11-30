@@ -124,6 +124,8 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 - Nu se trimit emailuri reale: se folosește `MAIL_BACKEND=console`.
 - Un email sumar pe zi pentru fiecare utilizator activ care are ceva de văzut. Nu se trimit emailuri goale.
 - Fiecare rând se repetă zilnic până se rezolvă.
+- "pending_rate de mai mult de o zi lucrătoare" = de la ziua introducerii au trecut cel puțin două zile lucrătoare.
+- Emailurile nu conțin prețuri; la facturile blocate se trimit tipurile problemelor, nu detaliile.
 - Unicitate pe (utilizator, data sumarului) în baza de date. O rulare repetată nu trimite dubluri, iar un eșec poate fi reîncercat.
 - Eroarea la un destinatar nu îi oprește pe ceilalți.
 

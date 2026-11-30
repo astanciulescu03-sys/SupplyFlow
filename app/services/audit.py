@@ -46,6 +46,8 @@ ACTION_LABELS = {
     "invoice_checked": "factură verificată",
     "invoice_approved": "factură aprobată",
     "invoice_rejected": "factură respinsă",
+    "digest_sent": "sumar trimis pe email",
+    "digest_failed": "trimitere sumar eșuată",
 }
 
 

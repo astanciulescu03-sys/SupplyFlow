@@ -3,7 +3,7 @@
 import click
 from flask.cli import with_appcontext
 
-from .services import invoices, users
+from .services import invoices, notifications, users
 
 
 @click.command("create-admin")
@@ -44,7 +44,22 @@ def retry_rates():
     click.echo(f"Facturi cu curs adăugat: {solved}. Rămase în așteptare: {left}.")
 
 
+@click.command("send-digest")
+@click.option("--dry-run", is_flag=True, help="Afișează emailurile fără să le trimită sau să le noteze.")
+@with_appcontext
+def send_digest(dry_run):
+    """Trimite sumarul zilnic: ce întârzie și ce e blocat."""
+    counts = notifications.send_digests(dry_run=dry_run)
+    if dry_run:
+        click.echo(f"Simulare: {counts['skipped']} emailuri ar fi fost pregătite.")
+    else:
+        click.echo(f"Trimise: {counts['sent']}, deja trimise azi: {counts['skipped']}, eșuate: {counts['failed']}.")
+    if counts["failed"]:
+        raise SystemExit(1)
+
+
 def register_commands(app):
     app.cli.add_command(create_admin)
     app.cli.add_command(reset_password)
     app.cli.add_command(retry_rates)
+    app.cli.add_command(send_digest)

@@ -45,6 +45,26 @@ def require_test_database(url):
     return url
 
 
+def _mail():
+    env = os.environ.get
+    backend = env("MAIL_BACKEND", "console").strip().lower() or "console"
+    if backend not in ("console", "smtp"):
+        raise ConfigError("MAIL_BACKEND trebuie să fie console sau smtp.")
+    port = env("SMTP_PORT", "").strip() or "587"
+    if not port.isdecimal():
+        raise ConfigError("SMTP_PORT trebuie să fie un număr.")
+    return {
+        "MAIL_BACKEND": backend,
+        "SMTP_HOST": env("SMTP_HOST", "").strip(),
+        "SMTP_PORT": int(port),
+        "SMTP_USER": env("SMTP_USER", "").strip(),
+        "SMTP_PASSWORD": env("SMTP_PASSWORD", ""),
+        "SMTP_TLS": env("SMTP_TLS", "true").strip().lower() in ("1", "true", "yes", "da"),
+        "MAIL_FROM": env("MAIL_FROM", "").strip() or "aprovizionare@example.com",
+        "APP_URL": env("APP_URL", "").strip() or "http://localhost:5000",
+    }
+
+
 def _common():
     return {
         "SECRET_KEY": _required("SECRET_KEY"),
@@ -54,7 +74,7 @@ def _common():
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
         "PRICE_TOLERANCE": _decimal("PRICE_TOLERANCE", "0"),
-    }
+    } | _mail()
 
 
 def _development():
@@ -64,6 +84,7 @@ def _development():
 def _testing():
     return _common() | {
         "TESTING": True,
+        "MAIL_BACKEND": "console",
         "SQLALCHEMY_DATABASE_URI": require_test_database(_required("TEST_DATABASE_URL")),
     }
 

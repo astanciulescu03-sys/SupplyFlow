@@ -9,6 +9,7 @@ from .invoice import (
     InvoiceIssue,
     InvoiceLine,
 )
+from .notification import NotificationLog
 from .order import (
     CURRENCIES,
     ORDER_STATUSES,
@@ -20,6 +21,7 @@ from .receipt import RECEIPT_LINE_STATUSES, Receipt, ReceiptLine, StockMovement
 from .user import ROLES, PasswordResetRequest, User
 
 __all__ = [
+    "NotificationLog",
     "EDITABLE_STATUSES",
     "INVOICE_STATUSES",
     "ExchangeRate",
