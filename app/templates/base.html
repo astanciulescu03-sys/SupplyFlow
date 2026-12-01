@@ -28,7 +28,9 @@
             <a class="nav-link" href="{{ url_for('purchasing.overdue') }}">Întârziate</a>
             <a class="nav-link" href="{{ url_for('purchasing.suppliers') }}">Furnizori</a>
             <a class="nav-link" href="{{ url_for('purchasing.products') }}">Produse</a>
-            <a class="nav-link" href="{{ url_for('purchasing.pending') }}">În așteptare</a>
+            {% set waiting = has_pending_goods() %}
+            <a class="nav-link{{ ' nav-pending' if waiting }}" href="{{ url_for('purchasing.pending') }}"
+               {% if waiting %}title="Există marfă care așteaptă o decizie"{% endif %}>În așteptare</a>
             <a class="nav-link" href="{{ url_for('purchasing.regularization') }}">Regularizare</a>
             <a class="nav-link" href="{{ url_for('purchasing.receipts') }}">Recepții</a>
             <a class="nav-link" href="{{ url_for('purchasing.stock') }}">Stoc</a>

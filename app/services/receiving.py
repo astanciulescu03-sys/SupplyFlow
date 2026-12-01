@@ -420,6 +420,17 @@ def pending_lines():
     return db.session.execute(query).scalars().all()
 
 
+def has_pending_lines():
+    """Există marfă care așteaptă decizia Achizițiilor? Aceeași condiție ca la pending_lines()."""
+    query = (
+        db.select(ReceiptLine.id)
+        .join(Receipt)
+        .where(ReceiptLine.status == "pending", Receipt.cancelled_at.is_(None))
+        .limit(1)
+    )
+    return db.session.execute(query).first() is not None
+
+
 def list_receipts(order_id=None):
     query = db.select(Receipt).options(
         selectinload(Receipt.supplier), selectinload(Receipt.order)

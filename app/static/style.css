@@ -164,3 +164,27 @@
   color: #000;
   background-color: #fd7e14;
 }
+
+/* "În așteptare" când e ceva de decis: o secundă gri, o secundă galben. */
+.app-navbar .nav-link.nav-pending {
+  color: #ffc107;
+  animation: nav-pending-blink 2s step-end infinite;
+}
+
+@keyframes nav-pending-blink {
+  0% {
+    color: var(--bs-nav-link-color);
+  }
+
+  50%,
+  100% {
+    color: #ffc107;
+  }
+}
+
+/* Fără animații în sistem: rămâne galben fix. */
+@media (prefers-reduced-motion: reduce) {
+  .app-navbar .nav-link.nav-pending {
+    animation: none;
+  }
+}

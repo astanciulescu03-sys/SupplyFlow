@@ -10,7 +10,7 @@ import pytest
 
 from app.extensions import db
 from app.models import INVOICE_STATUSES, User
-from app.services import orders
+from app.services import orders, receiving
 from app.timeutils import local_today
 
 from . import test_receiving
@@ -153,3 +153,26 @@ def test_supplier_search_is_on_the_three_forms(world, make_user, login, app):
         response = anonymous.get("/static/supplier-picker.js")
         assert response.status_code == 200
         response.close()
+
+
+def test_pending_menu_link_blinks_only_while_something_waits(world):
+    def highlighted():
+        pages = [world.purchasing.get(url).get_data(as_text=True)
+                 for url in ("/achizitii/", "/achizitii/stoc", "/achizitii/in-asteptare")]
+        found = {"nav-link nav-pending" in page for page in pages}
+        assert len(found) == 1  # la fel pe toate paginile
+        return found.pop()
+
+    assert not highlighted()
+    first = world.receive({world.l1: "12"})  # 2 în plus
+    assert highlighted()
+    assert "nav-pending" not in world.warehouse.get("/depozit/").get_data(as_text=True)
+
+    world.decide(world.lines(first)[1].id, accept=False)
+    assert not highlighted()
+
+    # O recepție anulată nu mai are nimic de decis.
+    second = world.receive({world.l2: "7"})
+    assert highlighted()
+    world.run(receiving.cancel_receipt, second, "greșită")
+    assert not highlighted()

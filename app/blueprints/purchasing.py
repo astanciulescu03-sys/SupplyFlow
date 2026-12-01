@@ -22,6 +22,12 @@ from .common import get_or_404, to_date, to_int
 bp = Blueprint("purchasing", __name__, url_prefix="/achizitii")
 
 
+@bp.app_context_processor
+def menu_alerts():
+    """Pentru meniul din base.html. Interogarea rulează doar când meniul Achizițiilor o cere."""
+    return {"has_pending_goods": receiving.has_pending_lines}
+
+
 # --- comenzi ------------------------------------------------------------------
 
 
