@@ -30,7 +30,7 @@
           <strong>{{ order.supplier }}</strong>
         {% else %}
           <label class="form-label" for="supplier_id">Furnizor</label>
-          <select class="form-select" id="supplier_id" name="supplier_id">
+          <select class="form-select" id="supplier_id" name="supplier_id" data-supplier-picker>
             <option value="">alegeți furnizorul</option>
             {% for supplier in suppliers %}
               <option value="{{ supplier.id }}" {{ 'selected' if values.get('supplier_id') == supplier.id|string }}>{{ supplier.name }}</option>
@@ -81,6 +81,7 @@
     <button type="button" class="btn btn-outline-secondary" id="add-extra">Adaugă marfă necomandată</button>
     <button class="btn btn-primary" id="save">Înregistrează recepția</button>
   </form>
+  <script src="{{ url_for('static', filename='supplier-picker.js') }}"></script>
 
   <script>
     const extras = document.getElementById("extras");

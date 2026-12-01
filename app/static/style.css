@@ -152,7 +152,14 @@
   letter-spacing: 0.2rem;
 }
 
-/* Comandă primită parțial, la timp. Bootstrap nu are portocaliu printre culorile de bază. */
+/* Factură respinsă. Chenarul o păstrează vizibilă și în modul de noapte. */
+.badge-black {
+  color: #fff;
+  background-color: #000;
+  border: 1px solid #6c757d;
+}
+
+/* Portocaliu: comandă primită parțial sau factură fără curs. Bootstrap nu îl are printre culorile de bază. */
 .badge-orange {
   color: #000;
   background-color: #fd7e14;

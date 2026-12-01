@@ -4,3 +4,9 @@
                     'received': 'text-bg-success', 'cancelled': 'text-bg-secondary'} -%}
   <span class="badge {{ 'text-bg-danger' if overdue else colors[order.status] }}">{{ order.status_label }}{% if overdue %} / întârziată{% endif %}</span>
 {%- endmacro %}
+
+{% macro invoice_status(invoice) -%}
+  {%- set colors = {'blocked': 'text-bg-danger', 'pending_rate': 'badge-orange', 'ready': 'text-bg-warning',
+                    'approved': 'text-bg-success', 'rejected': 'badge-black', 'cancelled': 'text-bg-secondary'} -%}
+  <span class="badge {{ colors[invoice.status] }}">{{ invoice.status_label }}</span>
+{%- endmacro %}

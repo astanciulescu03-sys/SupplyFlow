@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from app.extensions import db
-from app.models import User
+from app.models import INVOICE_STATUSES, User
 from app.services import orders
 from app.timeutils import local_today
 
@@ -100,3 +100,56 @@ def test_search_fields_are_on_the_pages(world, make_user, login):
     # Linkul "fără comandă" duce direct la formular.
     page = client.get(f"/contabilitate/facturi/noua?supplier_id={world.supplier}&order_id=")
     assert 'id="use-totals"' in page.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("status, expected", [
+    ("blocked", "text-bg-danger: blocată"),
+    ("pending_rate", "badge-orange: așteaptă cursul"),
+    ("ready", "text-bg-warning: gata de aprobare"),
+    ("approved", "text-bg-success: aprobată"),
+    ("rejected", "badge-black: respinsă"),
+    ("cancelled", "text-bg-secondary: ștearsă"),
+])
+def test_invoice_status_colors(status, expected, app):
+    class Invoice:
+        pass
+
+    invoice = Invoice()
+    invoice.status, invoice.status_label = status, INVOICE_STATUSES[status]
+    with app.app_context():
+        html = app.jinja_env.get_template("_status.html").module.invoice_status(invoice)
+    color, label = expected.split(": ")
+    assert str(html) == f'<span class="badge {color}">{label}</span>'
+
+
+def test_invoice_pages_show_the_colored_status(world, make_user, login):
+    make_user("accounting")
+    client = login("accounting@example.com")
+    response = client.post("/contabilitate/facturi/noua", data={
+        "supplier_id": str(world.supplier), "order_id": "", "number": "F-1",
+        "invoice_date": TODAY.isoformat(), "due_date": "", "currency": "RON",
+        "net_total": "1", "vat_total": "0", "total": "1", "order_line_id": [""],
+        "description": ["x"], "quantity": ["1"], "unit_price": ["1"], "vat_rate": ["0"],
+    })
+    badge_html = '<span class="badge text-bg-danger">blocată</span>'
+    invoice_url = response.location
+    for page in (client.get("/contabilitate/"), client.get(invoice_url),
+                 world.purchasing.get(f"/achizitii/facturi-blocate/{invoice_url.rsplit('/', 1)[1]}")):
+        assert badge_html in page.get_data(as_text=True)
+
+
+def test_supplier_search_is_on_the_three_forms(world, make_user, login, app):
+    make_user("accounting")
+    accounting = login("accounting@example.com")
+    for client, url in (
+        (accounting, "/contabilitate/facturi/noua"),
+        (world.purchasing, "/achizitii/comenzi/noua"),
+        (world.warehouse, "/depozit/receptii/noua"),
+    ):
+        html = client.get(url).get_data(as_text=True)
+        assert 'name="supplier_id"' in html and "data-supplier-picker" in html, url
+        assert "/static/supplier-picker.js" in html, url
+    with app.test_client() as anonymous:
+        response = anonymous.get("/static/supplier-picker.js")
+        assert response.status_code == 200
+        response.close()
