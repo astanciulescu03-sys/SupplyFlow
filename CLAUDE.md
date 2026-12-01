@@ -82,7 +82,9 @@ Aplicație web internă. Cerințe obligatorii:
 - O recepție din a cărei marfă s-a consumat nu poate fi anulată. Se presupune "primul intrat, primul ieșit".
 - Consumul nu schimbă facturile: ele se verifică față de cantitatea acceptată pe comandă.
 - Doar consum: nu există corecții de inventar.
-- Achizițiile văd produsele cu stoc 0. Meniul "Stoc" clipește doar pentru cele fără cantitate comandată și nesosită.
+- Depozitul pune pe fiecare produs un prag de avertizare (opțional). Un produs e "la limită" când stocul e egal sau sub prag; fără prag, la 0.
+- Achizițiile văd produsele la limită. Meniul "Stoc" clipește doar pentru cele fără cantitate comandată și nesosită.
+- Când un produs coboară la prag (consum, anulare de recepție sau prag nou deja atins), Achizițiile bifate primesc imediat un email, o singură dată, doar dacă nu e nimic comandat. Apoi rândul se repetă în sumar.
 - La blocare, produsele se blochează ultimele (după recepții, comenzi, linii), în ordinea id-ului.
 
 ### Facturi
@@ -129,7 +131,7 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 | Linie de comandă cu termen depășit și cantitate rămasă | purchasing |
 | Linie de recepție pending | purchasing |
 | Factură blocked, cu motivele | accounting și purchasing |
-| Produs cu stoc 0 și nimic comandat | purchasing |
+| Produs la limită (stoc egal sau sub prag) și nimic comandat; plus email imediat la coborârea la prag | purchasing |
 | Factură pending_rate de mai mult de o zi lucrătoare | accounting |
 
 - Implicit `MAIL_BACKEND=console` (nu se trimite nimic). Trimiterea reală se face prin SMTP (Gmail, cu parolă de aplicație), configurată doar în `.env`. Testele folosesc mereu `console`.

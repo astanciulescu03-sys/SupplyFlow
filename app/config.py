@@ -76,6 +76,8 @@ def _common():
         # Cu REPEATABLE READ (implicit în MySQL) ar putea citi cantități vechi.
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True, "isolation_level": "READ COMMITTED"},
         "SESSION_COOKIE_HTTPONLY": True,
+        # Emailul imediat de stoc nu ține în loc cererea celui din depozit.
+        "ALERTS_IN_BACKGROUND": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
         "PRICE_TOLERANCE": _decimal("PRICE_TOLERANCE", "0"),
     } | _mail()
@@ -88,6 +90,7 @@ def _development():
 def _testing():
     return _common() | {
         "TESTING": True,
+        "ALERTS_IN_BACKGROUND": False,
         "MAIL_BACKEND": "console",
         "DIGEST_INTERVAL_HOURS": 4,
         "SQLALCHEMY_DATABASE_URI": require_test_database(_required("TEST_DATABASE_URL")),

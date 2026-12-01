@@ -25,7 +25,7 @@ from ..models import (
     Supplier,
 )
 from ..timeutils import local_today, utcnow
-from . import audit, matching, orders, stock
+from . import audit, matching, orders, stock, stock_alerts
 from .errors import BusinessError
 
 ZERO = Decimal("0")
@@ -304,6 +304,8 @@ def cancel_receipt(actor, receipt_id, reason):
     receipt.cancel_reason = reason
     _check_not_paid(lines)
     stock.check_not_consumed(lines)
+    product_ids = sorted({line.product_id for line in lines if line.status == "accepted"})
+    before = stock.levels(product_ids)
     for line in lines:
         if line.status == "accepted":
             _move(line, "receipt_cancel")
@@ -314,7 +316,9 @@ def cancel_receipt(actor, receipt_id, reason):
         "receipt_cancelled", "receipt", receipt.id, user=actor,
         old={"lines": [_snapshot(line) for line in lines]}, new={"reason": reason},
     )
+    reached = stock.just_reached(product_ids, before)
     db.session.commit()
+    stock_alerts.send_later(reached)
     return receipt
 
 

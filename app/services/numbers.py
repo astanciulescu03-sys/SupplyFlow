@@ -21,6 +21,13 @@ def _parse(text, pattern, message):
     return Decimal(text.replace(",", "."))
 
 
+def parse_threshold(text):
+    """Pragul de avertizare: gol înseamnă fără prag (None), altfel un număr de la 0 în sus."""
+    if not (text or "").strip():
+        return None
+    return _parse(text, _QUANTITY, "Pragul trebuie să fie un număr de la 0 în sus, cu cel mult 3 zecimale.")
+
+
 def format_quantity(value):
     """Cantitate în format românesc, fără zerouri inutile: 50, 2,5."""
     text = f"{value:.3f}".rstrip("0").rstrip(".")

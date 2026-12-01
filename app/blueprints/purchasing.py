@@ -27,7 +27,7 @@ def menu_alerts():
     """Pentru meniul din base.html. Interogarea rulează doar când meniul Achizițiilor o cere."""
     return {
         "has_pending_goods": receiving.has_pending_lines,
-        "has_empty_stock": stocks.has_unordered_out_of_stock,
+        "has_empty_stock": stocks.has_unordered_low_stock,
     }
 
 
@@ -290,7 +290,7 @@ def receipt_detail(receipt_id):
 @role_required("purchasing")
 def stock():
     return render_template("receipts/stock.html", levels=receiving.stock_levels(),
-                           empty={product.id: ordered for product, ordered in stocks.out_of_stock()},
+                           low={product.id: ordered for product, _, ordered in stocks.low_stock()},
                            watched=(url_for("purchasing.stock_version"), url_for("purchasing.stock"),
                                     live.stock_version(with_orders=True)))
 

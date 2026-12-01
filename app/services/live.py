@@ -31,13 +31,13 @@ def invoices_version():
 
 
 def stock_version(*, with_orders=False):
-    """with_orders: Achizițiile văd și cât e comandat pentru produsele cu stoc 0."""
-    data = [(product.id, quantity) for product, quantity in receiving.stock_levels()]
+    """with_orders: Achizițiile văd și cât e comandat pentru produsele ajunse la limită."""
+    data = [(product.id, quantity, product.min_stock) for product, quantity in receiving.stock_levels()]
     if with_orders:
-        data.append([(product.id, ordered) for product, ordered in stock.out_of_stock()])
+        data.append([(product.id, ordered) for product, _, ordered in stock.low_stock()])
     return _fingerprint(data)
 
 
 def purchasing_menu():
     """Ce linkuri din meniul Achizițiilor trebuie să clipească."""
-    return {"pending": receiving.has_pending_lines(), "empty_stock": stock.has_unordered_out_of_stock()}
+    return {"pending": receiving.has_pending_lines(), "empty_stock": stock.has_unordered_low_stock()}

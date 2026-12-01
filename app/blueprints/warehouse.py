@@ -6,11 +6,11 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from ..extensions import db
-from ..models import Consumption, Receipt
+from ..models import Consumption, Product, Receipt
 from ..security import role_required
 from ..services import catalog, live, receiving, stock as stocks
 from ..services.errors import BusinessError
-from ..services.numbers import parse_quantity
+from ..services.numbers import parse_quantity, parse_threshold
 from ..timeutils import local_to_utc, to_local, utcnow
 from .common import get_or_404, to_datetime, to_int
 
@@ -148,6 +148,20 @@ def stock_version():
 @role_required("warehouse")
 def stock():
     return _stock_page({"token": uuid4().hex})
+
+
+@bp.post("/produse/<int:product_id>/prag")
+@role_required("warehouse")
+def set_threshold(product_id):
+    get_or_404(Product, product_id)
+    try:
+        changed = stocks.set_threshold(current_user, product_id, parse_threshold(request.form.get("threshold")))
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash("Pragul a fost salvat." if changed else "Pragul a rămas același.", "success")
+    return redirect(url_for("warehouse.stock"))
 
 
 @bp.post("/consum")

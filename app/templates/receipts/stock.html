@@ -34,24 +34,43 @@
   <input class="form-control mb-3" type="search" id="stock-search" autocomplete="off"
          placeholder="Caută după cod sau denumire" aria-label="Caută după cod sau denumire">
   <table class="table">
-    <thead><tr><th>Cod</th><th>Produs</th><th>Cantitate</th></tr></thead>
+    <thead><tr><th>Cod</th><th>Produs</th><th>Cantitate</th><th>Avertizare la</th></tr></thead>
     <tbody id="stock-rows">
       {% for product, quantity in levels %}
-        {# empty există doar la Achiziții: acolo produsele cu stoc 0 se văd cu roșu. #}
-        {% set is_empty = empty is defined and product.id in empty %}
-        <tr data-search="{{ product.sku }} {{ product.name }}" {% if is_empty %}class="table-danger"{% endif %}>
+        {# low există doar la Achiziții: acolo rândurile ajunse la limită se văd cu roșu. #}
+        {% set needs_order = low is defined and product.id in low %}
+        {% set reached = quantity <= (product.min_stock if product.min_stock is not none else 0) %}
+        <tr data-search="{{ product.sku }} {{ product.name }}" {% if needs_order %}class="table-danger"{% endif %}>
           <td>{{ product.sku }}</td>
           <td>{{ product.name }}</td>
           <td>
             {{ quantity | qty }} {{ product.unit }}
-            {% if is_empty %}
-              {% if empty[product.id] %}<span class="badge text-bg-warning">comandat, în așteptare: {{ empty[product.id] | qty }} {{ product.unit }}</span>
-              {% else %}<span class="badge text-bg-danger">stoc 0, de comandat</span>{% endif %}
+            {% if needs_order %}
+              {% if low[product.id] %}<span class="badge text-bg-warning">comandat, în așteptare: {{ low[product.id] | qty }} {{ product.unit }}</span>
+              {% else %}<span class="badge text-bg-danger">de comandat</span>{% endif %}
             {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-2 align-items-center">
+              {% if consume_form is defined %}
+                <form class="d-flex gap-2" method="post" action="{{ url_for('warehouse.set_threshold', product_id=product.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input class="form-control form-control-sm" style="width: 6rem" name="threshold" inputmode="decimal"
+                         value="{{ product.min_stock | qty if product.min_stock is not none else '' }}"
+                         aria-label="Prag de avertizare pentru {{ product.name }}">
+                  <button class="btn btn-sm btn-outline-primary">Salvează</button>
+                </form>
+              {% elif product.min_stock is not none %}
+                <span>{{ product.min_stock | qty }} {{ product.unit }}</span>
+              {% endif %}
+              {% if reached %}<span class="badge text-bg-danger">la limită</span>
+              {% elif product.min_stock is not none %}<span class="badge text-bg-success">peste prag</span>
+              {% else %}<span class="badge text-bg-secondary">nesetat</span>{% endif %}
+            </div>
           </td>
         </tr>
       {% else %}
-        <tr><td colspan="3">Stocul este gol.</td></tr>
+        <tr><td colspan="4">Stocul este gol.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -1,4 +1,4 @@
-"""Consum din stoc, protecția recepțiilor și alerta de stoc 0."""
+"""Consum din stoc, protecția recepțiilor și alerta de stoc la limită."""
 
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -107,7 +107,7 @@ def test_two_simultaneous_consumptions_never_go_below_zero(world):
 def test_warehouse_pages_and_double_submit(world, make_user):
     world.receive({world.l1: "10"})
     page = world.warehouse.get("/depozit/stoc").get_data(as_text=True)
-    assert "Consum din stoc" in page and "stoc 0" not in page
+    assert "Consum din stoc" in page and "de comandat" not in page
     data = {"token": uuid4().hex, "product_id": str(world.p1), "quantity": "2,5", "reason": "montaj"}
     assert world.warehouse.post("/depozit/consum", data=data).status_code == 302
     assert world.warehouse.post("/depozit/consum", data=data).status_code == 302
@@ -131,8 +131,8 @@ def test_zero_stock_alert_for_purchasing(world):
         page = world.purchasing.get("/achizitii/stoc").get_data(as_text=True)
         with world.app.app_context():
             sections = notifications.sections_by_role(orders.local_today())["purchasing"]
-        emailed = any(title == "Produse cu stoc 0" for title, _, _ in sections)
-        blinking = 'title="Există produse cu stoc 0, necomandate"' in page
+        emailed = any(title == "Produse cu stoc la limită" for title, _, _ in sections)
+        blinking = 'title="Există produse cu stoc la limită, necomandate"' in page
         assert blinking == emailed
         return blinking, page
 
@@ -140,9 +140,9 @@ def test_zero_stock_alert_for_purchasing(world):
     assert not state()[0]
     consume(world, "10")  # comanda e primită integral, deci nimic în așteptare
     blinking, page = state()
-    assert blinking and "stoc 0, de comandat" in page
-    assert "stoc 0" not in world.warehouse.get("/depozit/stoc").get_data(as_text=True)
+    assert blinking and ">de comandat<" in page
+    assert "de comandat" not in world.warehouse.get("/depozit/stoc").get_data(as_text=True)
 
     world.new_order(("20", world.p1))
     blinking, page = state()
-    assert not blinking and "comandat, în așteptare: 20" in page and "de comandat" not in page
+    assert not blinking and "comandat, în așteptare: 20" in page and ">de comandat<" not in page

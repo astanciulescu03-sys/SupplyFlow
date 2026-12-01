@@ -1,4 +1,4 @@
-"""Consum din stoc, protecția recepțiilor consumate și produsele cu stoc 0.
+"""Consum din stoc, protecția recepțiilor consumate și produsele ajunse la pragul de avertizare.
 
 Orice scădere a stocului blochează întâi rândul produsului. Blocarea oprește și alte mișcări pe
 același produs (cheia externă cere un lacăt pe rândul lui), deci stocul citit după ea e actual.
@@ -35,6 +35,57 @@ def _level(product_id):
         StockMovement.product_id == product_id
     )
     return db.session.execute(query).scalar_one()
+
+
+def threshold(product):
+    return product.min_stock if product.min_stock is not None else ZERO
+
+
+def levels(product_ids):
+    return {product_id: _level(product_id) for product_id in product_ids}
+
+
+def just_reached(product_ids, before):
+    """Produsele care erau peste prag (după before) și acum sunt la el sau sub el."""
+    result = []
+    for product_id in product_ids:
+        limit = threshold(db.session.get(Product, product_id))
+        if before[product_id] > limit >= _level(product_id):
+            result.append(product_id)
+    return result
+
+
+def _alert(product_ids):
+    from . import stock_alerts  # import local: stock_alerts folosește acest modul
+
+    stock_alerts.send_later(product_ids)
+
+
+def set_threshold(actor, product_id, value):
+    """Pune sau scoate (value=None) pragul. Întoarce True dacă s-a schimbat."""
+    if value is not None and value < 0:
+        raise BusinessError("Pragul trebuie să fie de la 0 în sus.")
+    product = _lock_product(product_id)
+    if product is None:
+        db.session.rollback()
+        raise BusinessError("Produsul nu există.")
+    old = product.min_stock
+    if old == value:
+        db.session.rollback()
+        return False
+    level = _level(product_id)
+    was_low = level <= threshold(product)
+    product.min_stock = value
+    is_low = level <= threshold(product)
+    audit.record(
+        "stock_threshold_set", "product", product_id, user=actor,
+        old={"min_stock": None if old is None else f"{old:.3f}"},
+        new={"min_stock": None if value is None else f"{value:.3f}"},
+    )
+    db.session.commit()
+    if is_low and not was_low:
+        _alert([product_id])
+    return True
 
 
 def _lock_product(product_id):
@@ -88,7 +139,9 @@ def consume(actor, *, token, product_id, quantity, reason):
         "stock_consumed", "consumption", consumption.id, user=actor,
         new={"product_id": product.id, "quantity": f"{quantity:.3f}", "reason": reason},
     )
+    reached = just_reached([product.id], {product.id: available})
     db.session.commit()
+    _alert(reached)
     return consumption, True
 
 
@@ -188,20 +241,21 @@ def ordered_quantities(product_ids):
     return result
 
 
-def out_of_stock():
-    """[(produs, cantitate comandată și nesosită), ...] pentru produsele ajunse la stoc 0."""
+def low_stock():
+    """[(produs, stoc, cantitate comandată și nesosită), ...] la pragul de avertizare sau sub el."""
+    total = db.func.sum(StockMovement.quantity)
     query = (
-        db.select(Product)
+        db.select(Product, total)
         .join(StockMovement, StockMovement.product_id == Product.id)
         .group_by(Product.id)
-        .having(db.func.sum(StockMovement.quantity) <= 0)
+        .having(total <= db.func.coalesce(db.func.max(Product.min_stock), 0))
         .order_by(Product.name)
     )
-    products = db.session.execute(query).scalars().all()
-    ordered = ordered_quantities([product.id for product in products])
-    return [(product, ordered.get(product.id, ZERO)) for product in products]
+    found = db.session.execute(query).all()
+    ordered = ordered_quantities([product.id for product, _ in found])
+    return [(product, level, ordered.get(product.id, ZERO)) for product, level in found]
 
 
-def has_unordered_out_of_stock():
-    """Există un produs cu stoc 0 pentru care nu e nimic comandat?"""
-    return any(not ordered for _, ordered in out_of_stock())
+def has_unordered_low_stock():
+    """Există un produs la limită pentru care nu e nimic comandat?"""
+    return any(not ordered for _, _, ordered in low_stock())

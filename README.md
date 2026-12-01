@@ -151,7 +151,7 @@ Testele rulează **doar** pe `aprovizionare_test`, pe care o golesc, și refuză
 - Stocul este suma mișcărilor de stoc.
 - Depozitul consumă din stoc cu motiv; stocul nu scade sub 0. Un consum greșit se anulează cu motiv.
 - O recepție din care s-a consumat (primul intrat, primul ieșit) nu se poate anula. Consumul nu schimbă facturile.
-- Achizițiile sunt anunțate de produsele cu stoc 0 pentru care nu e nimic comandat.
+- Depozitul pune un prag de avertizare pe produs. La stoc egal sau sub prag (fără prag: la 0) și nimic comandat, Achizițiile primesc un email imediat, iar produsul rămâne în sumarul periodic.
 
 **Facturi**
 - Cel mult o comandă, a aceluiași furnizor. Prețuri fără TVA; TVA calculat și rotunjit pe linie.
@@ -194,7 +194,7 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 | `/achizitii/furnizori/nou`, `/achizitii/furnizori/<id>`, `/achizitii/produse/nou`, `/achizitii/produse/<id>` | GET, POST | Achiziții |
 | `/depozit/`, `/depozit/receptii`, `/depozit/receptii/<id>`, `/depozit/stoc` | GET | Depozit |
 | `/depozit/receptii/noua`, `/depozit/comenzi/<id>/receptie` | GET, POST | Depozit |
-| `/depozit/receptii/<id>/anulare`, `/depozit/consum`, `/depozit/consumuri/<id>/anulare` | POST | Depozit |
+| `/depozit/receptii/<id>/anulare`, `/depozit/consum`, `/depozit/consumuri/<id>/anulare`, `/depozit/produse/<id>/prag` | POST | Depozit |
 | `/depozit/consumuri`, `/depozit/stoc/versiune` | GET | Depozit |
 | `/achizitii/stoc/versiune`, `/achizitii/meniu/stare` | GET | Achiziții |
 | `/contabilitate/facturi/versiune`, `/contabilitate/facturi/<id>/versiune` | GET | Contabilitate |

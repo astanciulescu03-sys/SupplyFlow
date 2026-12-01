@@ -37,8 +37,8 @@
             <a class="nav-link" href="{{ url_for('purchasing.receipts') }}">Recepții</a>
             {% set empty_stock = has_empty_stock() %}
             <a class="nav-link{{ ' nav-pending' if empty_stock }}" href="{{ url_for('purchasing.stock') }}"
-               data-menu-flag="empty_stock" data-hint="Există produse cu stoc 0, necomandate"
-               {% if empty_stock %}title="Există produse cu stoc 0, necomandate"{% endif %}>Stoc</a>
+               data-menu-flag="empty_stock" data-hint="Există produse cu stoc la limită, necomandate"
+               {% if empty_stock %}title="Există produse cu stoc la limită, necomandate"{% endif %}>Stoc</a>
             <a class="nav-link" href="{{ url_for('purchasing.consumptions') }}">Consumuri</a>
             <a class="nav-link" href="{{ url_for('purchasing.blocked_invoices') }}">Facturi blocate</a>
           {% endif %}

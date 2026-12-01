@@ -74,6 +74,7 @@ ACCESS = {
     "accounting.invoices_version": ACCOUNTING,
     "accounting.invoice_version": ACCOUNTING,
     "warehouse.consume": WAREHOUSE,
+    "warehouse.set_threshold": WAREHOUSE,
     "warehouse.consumptions": WAREHOUSE,
     "warehouse.cancel_consumption": WAREHOUSE,
     "purchasing.consumptions": PURCHASING,
