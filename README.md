@@ -18,6 +18,8 @@ Tehnologii: Python, Flask, Jinja2 și Bootstrap, MySQL 8.4, SQLAlchemy cu Flask-
 
 ## Instalare și pornire (Windows)
 
+Pentru un calculator pe care nu e instalat nimic, urmați **[tutorialul de instalare](INSTALARE.md)**. [Descărcare MySQL 8.4 LTS](https://dev.mysql.com/downloads/mysql/8.4.html).
+
 Aveți nevoie de Python 3.12, Git și MySQL 8.4. Internetul este necesar pentru cursul BNR și pentru stilurile Bootstrap (CDN).
 
 ### 1. Codul și dependențele (PowerShell)
