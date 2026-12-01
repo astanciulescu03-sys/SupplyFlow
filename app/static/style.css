@@ -165,7 +165,7 @@
   background-color: #fd7e14;
 }
 
-/* "În așteptare" când e ceva de decis: o secundă gri, o secundă galben. */
+/* Link din meniu când e ceva de făcut: o secundă gri, o secundă galben. */
 .app-navbar .nav-link.nav-pending {
   color: #ffc107;
   animation: nav-pending-blink 2s step-end infinite;

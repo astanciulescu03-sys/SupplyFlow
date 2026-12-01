@@ -13,7 +13,7 @@ from ..models import (
     Supplier,
 )
 from ..security import role_required
-from ..services import catalog, invoices, matching, orders, receiving
+from ..services import catalog, invoices, matching, orders, receiving, stock as stocks
 from ..services.errors import BusinessError
 from ..services.numbers import parse_price, parse_quantity
 from ..timeutils import local_today
@@ -25,7 +25,10 @@ bp = Blueprint("purchasing", __name__, url_prefix="/achizitii")
 @bp.app_context_processor
 def menu_alerts():
     """Pentru meniul din base.html. Interogarea rulează doar când meniul Achizițiilor o cere."""
-    return {"has_pending_goods": receiving.has_pending_lines}
+    return {
+        "has_pending_goods": receiving.has_pending_lines,
+        "has_empty_stock": stocks.has_unordered_out_of_stock,
+    }
 
 
 # --- comenzi ------------------------------------------------------------------
@@ -286,7 +289,15 @@ def receipt_detail(receipt_id):
 @bp.get("/stoc")
 @role_required("purchasing")
 def stock():
-    return render_template("receipts/stock.html", levels=receiving.stock_levels())
+    return render_template("receipts/stock.html", levels=receiving.stock_levels(),
+                           empty={product.id: ordered for product, ordered in stocks.out_of_stock()})
+
+
+@bp.get("/consumuri")
+@role_required("purchasing")
+def consumptions():
+    return render_template("receipts/consumptions.html", consumptions=stocks.list_consumptions(),
+                           can_cancel=False)
 
 
 # --- facturi blocate (doar citire) --------------------------------------------

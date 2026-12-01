@@ -33,7 +33,10 @@
                {% if waiting %}title="Există marfă care așteaptă o decizie"{% endif %}>În așteptare</a>
             <a class="nav-link" href="{{ url_for('purchasing.regularization') }}">Regularizare</a>
             <a class="nav-link" href="{{ url_for('purchasing.receipts') }}">Recepții</a>
-            <a class="nav-link" href="{{ url_for('purchasing.stock') }}">Stoc</a>
+            {% set empty_stock = has_empty_stock() %}
+            <a class="nav-link{{ ' nav-pending' if empty_stock }}" href="{{ url_for('purchasing.stock') }}"
+               {% if empty_stock %}title="Există produse cu stoc 0, necomandate"{% endif %}>Stoc</a>
+            <a class="nav-link" href="{{ url_for('purchasing.consumptions') }}">Consumuri</a>
             <a class="nav-link" href="{{ url_for('purchasing.blocked_invoices') }}">Facturi blocate</a>
           {% endif %}
           {% if current_user.role == 'warehouse' %}
@@ -41,6 +44,7 @@
             <a class="nav-link" href="{{ url_for('warehouse.new_receipt') }}">Recepție fără comandă</a>
             <a class="nav-link" href="{{ url_for('warehouse.receipts') }}">Recepții</a>
             <a class="nav-link" href="{{ url_for('warehouse.stock') }}">Stoc</a>
+            <a class="nav-link" href="{{ url_for('warehouse.consumptions') }}">Consumuri</a>
           {% endif %}
           {% if current_user.role == 'accounting' %}
             <a class="nav-link" href="{{ url_for('accounting.index') }}">Facturi</a>

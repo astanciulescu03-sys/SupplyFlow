@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Consumuri</h1>
+  <table class="table align-middle">
+    <thead><tr><th>Când</th><th>Produs</th><th>Cantitate</th><th>Motiv</th><th>Cine</th><th>Stare</th></tr></thead>
+    <tbody>
+      {% for item in consumptions %}
+        <tr>
+          <td>{{ item.created_at | local_time }}</td>
+          <td>{{ item.product.sku }} - {{ item.product.name }}</td>
+          <td>{{ item.quantity | qty }} {{ item.product.unit }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{{ item.created_by.name }}</td>
+          <td>
+            {% if item.cancelled_at %}
+              anulat de {{ item.cancelled_by.name }}, {{ item.cancelled_at | local_time }}: {{ item.cancel_reason }}
+            {% elif can_cancel %}
+              <form class="d-flex gap-2" method="post" action="{{ url_for('warehouse.cancel_consumption', consumption_id=item.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="form-control form-control-sm" name="reason" placeholder="Motivul anulării" maxlength="255" required aria-label="Motivul anulării">
+                <button class="btn btn-sm btn-outline-danger">Anulează</button>
+              </form>
+            {% else %}valabil{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">Nu există consumuri.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

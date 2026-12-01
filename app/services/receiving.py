@@ -25,7 +25,7 @@ from ..models import (
     Supplier,
 )
 from ..timeutils import local_today, utcnow
-from . import audit, matching, orders
+from . import audit, matching, orders, stock
 from .errors import BusinessError
 
 ZERO = Decimal("0")
@@ -303,6 +303,7 @@ def cancel_receipt(actor, receipt_id, reason):
     receipt.cancelled_by_id = actor.id
     receipt.cancel_reason = reason
     _check_not_paid(lines)
+    stock.check_not_consumed(lines)
     for line in lines:
         if line.status == "accepted":
             _move(line, "receipt_cancel")

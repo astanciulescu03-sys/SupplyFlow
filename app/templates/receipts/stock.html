@@ -2,16 +2,49 @@
 
 {% block content %}
   <h1 class="h3 mb-3">Stoc</h1>
+
+  {% if consume_form is defined %}
+    <h2 class="h5">Consum din stoc</h2>
+    <form class="row g-2 mb-4" method="post" action="{{ url_for('warehouse.consume') }}" id="consume-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ consume_form.get('token', '') }}">
+      <div class="col-md-4">
+        <select class="form-select" name="product_id" aria-label="Produs consumat">
+          <option value="">alegeți produsul</option>
+          {% for product, quantity in levels if quantity > 0 %}
+            <option value="{{ product.id }}" {{ 'selected' if consume_form.get('product_id') == product.id|string }}>{{ product.sku }} - {{ product.name }} ({{ quantity | qty }} {{ product.unit }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <input class="form-control" name="quantity" value="{{ consume_form.get('quantity', '') }}" inputmode="decimal" placeholder="Cantitate" aria-label="Cantitate consumată">
+      </div>
+      <div class="col-md-4">
+        <input class="form-control" name="reason" value="{{ consume_form.get('reason', '') }}" maxlength="255" placeholder="Motiv" aria-label="Motivul consumului">
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-primary w-100">Scade din stoc</button>
+      </div>
+    </form>
+  {% endif %}
   <input class="form-control mb-3" type="search" id="stock-search" autocomplete="off"
          placeholder="Caută după cod sau denumire" aria-label="Caută după cod sau denumire">
   <table class="table">
     <thead><tr><th>Cod</th><th>Produs</th><th>Cantitate</th></tr></thead>
     <tbody id="stock-rows">
       {% for product, quantity in levels %}
-        <tr data-search="{{ product.sku }} {{ product.name }}">
+        {# empty există doar la Achiziții: acolo produsele cu stoc 0 se văd cu roșu. #}
+        {% set is_empty = empty is defined and product.id in empty %}
+        <tr data-search="{{ product.sku }} {{ product.name }}" {% if is_empty %}class="table-danger"{% endif %}>
           <td>{{ product.sku }}</td>
           <td>{{ product.name }}</td>
-          <td>{{ quantity | qty }} {{ product.unit }}</td>
+          <td>
+            {{ quantity | qty }} {{ product.unit }}
+            {% if is_empty %}
+              {% if empty[product.id] %}<span class="badge text-bg-warning">comandat, în așteptare: {{ empty[product.id] | qty }} {{ product.unit }}</span>
+              {% else %}<span class="badge text-bg-danger">stoc 0, de comandat</span>{% endif %}
+            {% endif %}
+          </td>
         </tr>
       {% else %}
         <tr><td colspan="3">Stocul este gol.</td></tr>

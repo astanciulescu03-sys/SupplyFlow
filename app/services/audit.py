@@ -35,6 +35,8 @@ ACTION_LABELS = {
     "receipt_line_accepted": "marfă în așteptare acceptată",
     "receipt_line_rejected": "marfă în așteptare respinsă",
     "regularization_created": "comandă de regularizare creată",
+    "stock_consumed": "consum din stoc",
+    "consumption_cancelled": "consum anulat",
     "invoice_created": "factură introdusă",
     "invoice_updated": "factură modificată",
     "invoice_duplicate_refused": "factură dublă refuzată",

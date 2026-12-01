@@ -6,9 +6,9 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from ..extensions import db
-from ..models import Receipt
+from ..models import Consumption, Receipt
 from ..security import role_required
-from ..services import catalog, receiving
+from ..services import catalog, receiving, stock as stocks
 from ..services.errors import BusinessError
 from ..services.numbers import parse_quantity
 from ..timeutils import local_to_utc, to_local, utcnow
@@ -132,7 +132,52 @@ def cancel_receipt(receipt_id):
     return redirect(url_for("warehouse.receipt_detail", receipt_id=receipt_id))
 
 
+def _stock_page(values):
+    return render_template("receipts/stock.html", levels=receiving.stock_levels(), consume_form=values)
+
+
 @bp.get("/stoc")
 @role_required("warehouse")
 def stock():
-    return render_template("receipts/stock.html", levels=receiving.stock_levels())
+    return _stock_page({"token": uuid4().hex})
+
+
+@bp.post("/consum")
+@role_required("warehouse")
+def consume():
+    try:
+        _, created = stocks.consume(
+            current_user,
+            token=request.form.get("token"),
+            product_id=to_int(request.form.get("product_id")),
+            quantity=parse_quantity(request.form.get("quantity")),
+            reason=request.form.get("reason"),
+        )
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+        return _stock_page(request.form)
+    flash("Consumul a fost înregistrat." if created else "Consumul era deja înregistrat.",
+          "success" if created else "warning")
+    return redirect(url_for("warehouse.stock"))
+
+
+@bp.get("/consumuri")
+@role_required("warehouse")
+def consumptions():
+    return render_template("receipts/consumptions.html", consumptions=stocks.list_consumptions(),
+                           can_cancel=True)
+
+
+@bp.post("/consumuri/<int:consumption_id>/anulare")
+@role_required("warehouse")
+def cancel_consumption(consumption_id):
+    get_or_404(Consumption, consumption_id)
+    try:
+        stocks.cancel_consumption(current_user, consumption_id, request.form.get("reason"))
+    except BusinessError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    else:
+        flash("Consumul a fost anulat.", "success")
+    return redirect(url_for("warehouse.consumptions"))

@@ -9,7 +9,7 @@ Fără un sistem comun se plătesc facturi pentru marfă care nu a sosit, se rat
 ## Ce face aplicația
 
 - **Achiziții:** furnizori, produse, comenzi cu mai multe linii, întârzieri, decizii pentru marfa în plus sau necomandată, regularizare, citirea facturilor blocate.
-- **Depozit:** comenzi deschise **fără prețuri**, recepții (și în tranșe), anularea unei recepții greșite, stoc.
+- **Depozit:** comenzi deschise **fără prețuri**, recepții (și în tranșe), anularea unei recepții greșite, stoc, consum din stoc.
 - **Contabilitate:** facturi în RON sau EUR, curs BNR automat, comparația comandat / acceptat / facturat, aprobare, respingere, aprobare cu excepție.
 - **Admin:** utilizatori, resetare de parole, cereri de ștergere a facturilor, jurnal de audit (cine, ce, când).
 - **Email:** un sumar cu ce întârzie și ce e blocat, repetat la câteva ore, pentru conturile bifate de admin.
@@ -148,6 +148,9 @@ Testele rulează **doar** pe `aprovizionare_test`, pe care o golesc, și refuză
 - La o comandă cu recepții se mai schimbă doar data așteptată.
 - Recepția o anulează Depozitul, în întregime, cu motiv. Se refuză dacă marfa e acoperită de o factură aprobată.
 - Stocul este suma mișcărilor de stoc.
+- Depozitul consumă din stoc cu motiv; stocul nu scade sub 0. Un consum greșit se anulează cu motiv.
+- O recepție din care s-a consumat (primul intrat, primul ieșit) nu se poate anula. Consumul nu schimbă facturile.
+- Achizițiile sunt anunțate de produsele cu stoc 0 pentru care nu e nimic comandat.
 
 **Facturi**
 - Cel mult o comandă, a aceluiași furnizor. Prețuri fără TVA; TVA calculat și rotunjit pe linie.
@@ -190,7 +193,9 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 | `/achizitii/furnizori/nou`, `/achizitii/furnizori/<id>`, `/achizitii/produse/nou`, `/achizitii/produse/<id>` | GET, POST | Achiziții |
 | `/depozit/`, `/depozit/receptii`, `/depozit/receptii/<id>`, `/depozit/stoc` | GET | Depozit |
 | `/depozit/receptii/noua`, `/depozit/comenzi/<id>/receptie` | GET, POST | Depozit |
-| `/depozit/receptii/<id>/anulare` | POST | Depozit |
+| `/depozit/receptii/<id>/anulare`, `/depozit/consum`, `/depozit/consumuri/<id>/anulare` | POST | Depozit |
+| `/depozit/consumuri` | GET | Depozit |
+| `/achizitii/consumuri` | GET | Achiziții |
 | `/contabilitate/`, `/contabilitate/facturi/<id>`, `/contabilitate/facturi/totaluri` | GET | Contabilitate |
 | `/contabilitate/facturi/noua`, `/contabilitate/facturi/<id>/editare` | GET, POST | Contabilitate |
 | `/contabilitate/facturi/<id>/aprobare`, `…/respingere`, `…/cerere-stergere` | POST | Contabilitate |
@@ -217,7 +222,7 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 - Utilizatorul nu își poate schimba singur parola; rolul unui cont nu se editează.
 - Jurnalul de audit conține valorile facturilor, deci adminul le vede acolo.
 - Depozitul vede textul motivului scris de Achiziții la acceptarea sau respingerea mărfii. E text liber: nu scrieți prețuri în el.
-- Un singur depozit; stocul are doar intrări din recepții (nu există ieșiri).
+- Un singur depozit; ieșirile din stoc sunt doar consumuri (fără corecții de inventar sau transferuri).
 - Doar RON și EUR; prețul unitar are 2 zecimale (articolele mărunte se comandă pe pachet).
 - `flask run` este serverul de dezvoltare: pentru producție sunt necesare un server WSGI și HTTPS.
 - Bootstrap se încarcă de pe CDN.

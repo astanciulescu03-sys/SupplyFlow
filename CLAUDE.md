@@ -33,8 +33,8 @@ Aplicație web internă. Cerințe obligatorii:
 ## Roluri
 | Rol | Poate | Vede |
 |---|---|---|
-| purchasing | furnizori, produse, comenzi, închidere linii, decizii pentru marfă în plus sau necomandată | comenzi, prețuri, recepții, stoc, întârzieri, facturi blocate (citire) |
-| warehouse | înregistrează recepții | comenzi deschise fără prețuri, recepții, stoc |
+| purchasing | furnizori, produse, comenzi, închidere linii, decizii pentru marfă în plus sau necomandată | comenzi, prețuri, recepții, stoc, consumuri (citire), întârzieri, facturi blocate (citire) |
+| warehouse | înregistrează recepții și consumuri din stoc | comenzi deschise fără prețuri, recepții, stoc, consumuri |
 | accounting | introduce facturi, aprobă sau respinge | facturi, comenzile și recepțiile legate (citire) |
 | admin | utilizatori, cererile de ștergere a facturilor | utilizatori, jurnal de audit, cererile (fără sume) |
 
@@ -75,6 +75,15 @@ Aplicație web internă. Cerințe obligatorii:
 - Furnizorii și produsele se editează, dar nu se șterg.
 - La editarea unei comenzi fără recepții se pot scoate linii; valorile vechi rămân în audit. "Documentele nu se șterg" se aplică comenzii.
 - Data comenzii poate fi în viitor.
+
+### Consum din stoc
+- Depozitul scade din stoc cu cantitate și motiv. Stocul nu poate ajunge sub 0.
+- Un consum greșit îl anulează Depozitul, cu motiv, prin mișcare inversă; rândul rămâne.
+- O recepție din a cărei marfă s-a consumat nu poate fi anulată. Se presupune "primul intrat, primul ieșit".
+- Consumul nu schimbă facturile: ele se verifică față de cantitatea acceptată pe comandă.
+- Doar consum: nu există corecții de inventar.
+- Achizițiile văd produsele cu stoc 0. Meniul "Stoc" clipește doar pentru cele fără cantitate comandată și nesosită.
+- La blocare, produsele se blochează ultimele (după recepții, comenzi, linii), în ordinea id-ului.
 
 ### Facturi
 - O factură se leagă de cel mult o comandă a aceluiași furnizor. O comandă poate avea mai multe facturi.
@@ -120,6 +129,7 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 | Linie de comandă cu termen depășit și cantitate rămasă | purchasing |
 | Linie de recepție pending | purchasing |
 | Factură blocked, cu motivele | accounting și purchasing |
+| Produs cu stoc 0 și nimic comandat | purchasing |
 | Factură pending_rate de mai mult de o zi lucrătoare | accounting |
 
 - Implicit `MAIL_BACKEND=console` (nu se trimite nimic). Trimiterea reală se face prin SMTP (Gmail, cu parolă de aplicație), configurată doar în `.env`. Testele folosesc mereu `console`.

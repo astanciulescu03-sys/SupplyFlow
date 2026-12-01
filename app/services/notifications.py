@@ -15,7 +15,7 @@ from ..extensions import db
 from ..models import Invoice, NotificationLog, User
 from ..timeutils import local_today, to_local, utcnow
 from ..workdays import is_working_day
-from . import audit, invoices, mail, matching, orders, receiving
+from . import audit, invoices, mail, matching, orders, receiving, stock
 from .numbers import format_quantity
 
 log = logging.getLogger(__name__)
@@ -42,6 +42,15 @@ def _pending_goods():
     return [
         f"Recepția #{line.receipt_id}, {line.receipt.supplier.name}: {line.label}, cantitate {format_quantity(line.quantity)}"
         for line in receiving.pending_lines()
+    ]
+
+
+def _out_of_stock():
+    # Doar ce nu e deja comandat: după comandă, rândul se consideră rezolvat.
+    return [
+        f"{product.sku} - {product.name}: stoc 0, nimic comandat"
+        for product, ordered in stock.out_of_stock()
+        if not ordered
     ]
 
 
@@ -79,8 +88,9 @@ def sections_by_role(today):
     pending = ("Marfă în așteptare de decizie", _pending_goods(), "/achizitii/in-asteptare")
     blocked = _blocked_invoices()
     waiting = ("Facturi fără curs de peste o zi lucrătoare", _waiting_for_rate(today), "/contabilitate/")
+    empty = ("Produse cu stoc 0", _out_of_stock(), "/achizitii/stoc")
     result = {
-        "purchasing": [overdue, pending, ("Facturi blocate", blocked, "/achizitii/facturi-blocate")],
+        "purchasing": [overdue, pending, ("Facturi blocate", blocked, "/achizitii/facturi-blocate"), empty],
         "accounting": [("Facturi blocate", blocked, "/contabilitate/"), waiting],
     }
     return {role: [item for item in sections if item[1]] for role, sections in result.items()}

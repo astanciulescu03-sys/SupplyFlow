@@ -17,7 +17,13 @@ from .order import (
     PurchaseOrder,
     PurchaseOrderLine,
 )
-from .receipt import RECEIPT_LINE_STATUSES, Receipt, ReceiptLine, StockMovement
+from .receipt import (
+    RECEIPT_LINE_STATUSES,
+    Consumption,
+    Receipt,
+    ReceiptLine,
+    StockMovement,
+)
 from .user import NOTIFIED_ROLES, ROLES, PasswordResetRequest, User
 
 __all__ = [
@@ -33,6 +39,7 @@ __all__ = [
     "Receipt",
     "ReceiptLine",
     "StockMovement",
+    "Consumption",
     "CURRENCIES",
     "ORDER_STATUSES",
     "NOTIFIED_ROLES",
