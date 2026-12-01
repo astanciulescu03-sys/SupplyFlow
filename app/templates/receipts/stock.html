@@ -2,6 +2,8 @@
 
 {% block content %}
   <h1 class="h3 mb-3">Stoc</h1>
+  <div hidden data-live-url="{{ watched[0] }}" data-live-page="{{ watched[1] }}"
+       data-live-version="{{ watched[2] }}" data-live-message="Stocul s-a actualizat."></div>
 
   {% if consume_form is defined %}
     <h2 class="h5">Consum din stoc</h2>

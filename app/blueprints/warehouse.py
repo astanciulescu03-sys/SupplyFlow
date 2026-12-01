@@ -8,7 +8,7 @@ from flask_login import current_user
 from ..extensions import db
 from ..models import Consumption, Receipt
 from ..security import role_required
-from ..services import catalog, receiving, stock as stocks
+from ..services import catalog, live, receiving, stock as stocks
 from ..services.errors import BusinessError
 from ..services.numbers import parse_quantity
 from ..timeutils import local_to_utc, to_local, utcnow
@@ -133,7 +133,15 @@ def cancel_receipt(receipt_id):
 
 
 def _stock_page(values):
-    return render_template("receipts/stock.html", levels=receiving.stock_levels(), consume_form=values)
+    watched = (url_for("warehouse.stock_version"), url_for("warehouse.stock"), live.stock_version())
+    return render_template("receipts/stock.html", levels=receiving.stock_levels(), consume_form=values,
+                           watched=watched)
+
+
+@bp.get("/stoc/versiune")
+@role_required("warehouse")
+def stock_version():
+    return {"version": live.stock_version()}
 
 
 @bp.get("/stoc")

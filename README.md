@@ -12,6 +12,7 @@ Fără un sistem comun se plătesc facturi pentru marfă care nu a sosit, se rat
 - **Depozit:** comenzi deschise **fără prețuri**, recepții (și în tranșe), anularea unei recepții greșite, stoc, consum din stoc.
 - **Contabilitate:** facturi în RON sau EUR, curs BNR automat, comparația comandat / acceptat / facturat, aprobare, respingere, aprobare cu excepție.
 - **Admin:** utilizatori, resetare de parole, cereri de ștergere a facturilor, jurnal de audit (cine, ce, când).
+- **Actualizări:** pagina facturii, lista de facturi și stocul anunță când datele s-au schimbat (verificare la 10 secunde); clipirea din meniu se actualizează singură.
 - **Email:** un sumar cu ce întârzie și ce e blocat, repetat la câteva ore, pentru conturile bifate de admin.
 
 Tehnologii: Python, Flask, Jinja2 și Bootstrap, MySQL 8.4, SQLAlchemy cu Flask-Migrate, pytest.
@@ -194,7 +195,9 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 | `/depozit/`, `/depozit/receptii`, `/depozit/receptii/<id>`, `/depozit/stoc` | GET | Depozit |
 | `/depozit/receptii/noua`, `/depozit/comenzi/<id>/receptie` | GET, POST | Depozit |
 | `/depozit/receptii/<id>/anulare`, `/depozit/consum`, `/depozit/consumuri/<id>/anulare` | POST | Depozit |
-| `/depozit/consumuri` | GET | Depozit |
+| `/depozit/consumuri`, `/depozit/stoc/versiune` | GET | Depozit |
+| `/achizitii/stoc/versiune`, `/achizitii/meniu/stare` | GET | Achiziții |
+| `/contabilitate/facturi/versiune`, `/contabilitate/facturi/<id>/versiune` | GET | Contabilitate |
 | `/achizitii/consumuri` | GET | Achiziții |
 | `/contabilitate/`, `/contabilitate/facturi/<id>`, `/contabilitate/facturi/totaluri` | GET | Contabilitate |
 | `/contabilitate/facturi/noua`, `/contabilitate/facturi/<id>/editare` | GET, POST | Contabilitate |

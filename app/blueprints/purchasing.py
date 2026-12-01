@@ -13,7 +13,7 @@ from ..models import (
     Supplier,
 )
 from ..security import role_required
-from ..services import catalog, invoices, matching, orders, receiving, stock as stocks
+from ..services import catalog, invoices, live, matching, orders, receiving, stock as stocks
 from ..services.errors import BusinessError
 from ..services.numbers import parse_price, parse_quantity
 from ..timeutils import local_today
@@ -290,7 +290,21 @@ def receipt_detail(receipt_id):
 @role_required("purchasing")
 def stock():
     return render_template("receipts/stock.html", levels=receiving.stock_levels(),
-                           empty={product.id: ordered for product, ordered in stocks.out_of_stock()})
+                           empty={product.id: ordered for product, ordered in stocks.out_of_stock()},
+                           watched=(url_for("purchasing.stock_version"), url_for("purchasing.stock"),
+                                    live.stock_version(with_orders=True)))
+
+
+@bp.get("/stoc/versiune")
+@role_required("purchasing")
+def stock_version():
+    return {"version": live.stock_version(with_orders=True)}
+
+
+@bp.get("/meniu/stare")
+@role_required("purchasing")
+def menu_state():
+    return live.purchasing_menu()
 
 
 @bp.get("/consumuri")

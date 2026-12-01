@@ -2,6 +2,8 @@
 {% from "_status.html" import invoice_status %}
 
 {% block content %}
+  <div hidden data-live-url="{{ url_for('accounting.invoices_version') }}" data-live-version="{{ version }}"
+       data-live-message="Lista de facturi s-a actualizat." data-live-page="{{ url_for('accounting.index') }}"></div>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Facturi</h1>
     <a class="btn btn-primary" href="{{ url_for('accounting.new_invoice') }}">Factură nouă</a>

@@ -2,6 +2,9 @@
 {% from "_status.html" import invoice_status %}
 
 {% block content %}
+  <div hidden data-live-url="{{ url_for('accounting.invoice_version', invoice_id=invoice.id) }}"
+       data-live-version="{{ version }}" data-live-message="Factura s-a actualizat."
+       data-live-page="{{ url_for('accounting.invoice_detail', invoice_id=invoice.id) }}"></div>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Factura {{ invoice.number }} {{ invoice_status(invoice) }}</h1>
     {% if editable %}<a class="btn btn-outline-primary" href="{{ url_for('accounting.edit_invoice', invoice_id=invoice.id) }}">Editează</a>{% endif %}

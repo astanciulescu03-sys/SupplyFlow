@@ -4,7 +4,7 @@ from flask_login import current_user
 from ..extensions import db
 from ..models import CURRENCIES, EDITABLE_STATUSES, Invoice, PurchaseOrder, Receipt, Supplier
 from ..security import role_required
-from ..services import catalog, invoices, matching, orders, receiving
+from ..services import catalog, invoices, live, matching, orders, receiving
 from ..services.errors import BusinessError
 from ..services.numbers import (
     format_money,
@@ -24,7 +24,20 @@ LINE_FIELDS = ("order_line_id", "description", "quantity", "unit_price", "vat_ra
 @bp.get("/")
 @role_required("accounting")
 def index():
-    return render_template("accounting/invoices.html", invoices=invoices.list_invoices())
+    return render_template("accounting/invoices.html", invoices=invoices.list_invoices(),
+                           version=live.invoices_version())
+
+
+@bp.get("/facturi/versiune")
+@role_required("accounting")
+def invoices_version():
+    return {"version": live.invoices_version()}
+
+
+@bp.get("/facturi/<int:invoice_id>/versiune")
+@role_required("accounting")
+def invoice_version(invoice_id):
+    return {"version": live.invoice_version(get_or_404(Invoice, invoice_id))}
 
 
 def _form_rows():
@@ -146,6 +159,7 @@ def invoice_detail(invoice_id):
         amounts={line.id: invoices.line_amounts(line) for line in invoice.lines},
         computed=invoices.computed_totals(invoice.lines),
         computed_ron=invoices.computed_totals_ron(invoice),
+        version=live.invoice_version(invoice),
         editable=invoice.status in EDITABLE_STATUSES,
         cancel_request=invoices.open_cancel_request(invoice_id),
         decidable=invoice.status in matching.OPEN_STATUSES,
