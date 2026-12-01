@@ -18,7 +18,7 @@ from .order import (
     PurchaseOrderLine,
 )
 from .receipt import RECEIPT_LINE_STATUSES, Receipt, ReceiptLine, StockMovement
-from .user import ROLES, PasswordResetRequest, User
+from .user import NOTIFIED_ROLES, ROLES, PasswordResetRequest, User
 
 __all__ = [
     "NotificationLog",
@@ -35,6 +35,7 @@ __all__ = [
     "StockMovement",
     "CURRENCIES",
     "ORDER_STATUSES",
+    "NOTIFIED_ROLES",
     "ROLES",
     "AuditLog",
     "OrderSequence",

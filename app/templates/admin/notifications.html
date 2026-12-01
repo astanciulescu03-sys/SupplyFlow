@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Notificări pe email</h1>
+
+  {% if smtp %}
+    <div class="alert alert-info">Emailurile se trimit real, de la <strong>{{ sender }}</strong>.</div>
+  {% else %}
+    <div class="alert alert-warning">
+      Emailurile <strong>nu se trimit</strong>: sunt doar afișate în terminalul aplicației.
+      Pentru trimitere reală completați în fișierul <code>.env</code> <code>MAIL_BACKEND=smtp</code> și datele
+      <code>SMTP_*</code>, apoi reporniți aplicația.
+    </div>
+  {% endif %}
+
+  <h2 class="h5">Pe ce se primește email</h2>
+  <table class="table table-sm w-auto">
+    <thead><tr><th>Rol</th><th>Primește</th></tr></thead>
+    <tbody>
+      <tr><td>Achiziții</td><td>linii de comandă întârziate, marfă în așteptare de decizie, facturi blocate</td></tr>
+      <tr><td>Contabilitate</td><td>facturi blocate, facturi fără curs de peste o zi lucrătoare</td></tr>
+      <tr><td>Depozit, Administrator</td><td>nimic</td></tr>
+    </tbody>
+  </table>
+  <p class="form-text">
+    Fiecare cont primește un singur email cu tot ce îl privește, fără prețuri, și doar dacă are ceva de văzut.
+    Cât timp problema nu e rezolvată, revine cel mult o dată la {{ hours }} ore, dacă sarcina programată rulează.
+  </p>
+
+  <form method="post" action="{{ url_for('admin.email_notifications') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <table class="table align-middle">
+      <thead><tr><th>Primește email</th><th>Nume</th><th>Email</th><th>Rol</th><th>Ultima trimitere</th></tr></thead>
+      <tbody>
+        {% for user in users %}
+          {% set eligible = user.role in notified_roles and user.active %}
+          <tr>
+            <td>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" name="user_id" value="{{ user.id }}"
+                       aria-label="Notificări pentru {{ user.name }}"
+                       {% if eligible and user.email_notifications %}checked{% endif %}
+                       {% if not eligible %}disabled{% endif %}>
+              </div>
+            </td>
+            <td>{{ user.name }}{% if not user.active %} <span class="badge text-bg-secondary">dezactivat</span>{% endif %}</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.role_label }}</td>
+            <td>
+              {% set entry = last.get(user.id) %}
+              {% if not entry %}-
+              {% elif entry.status == 'sent' %}{{ entry.sent_at | local_time }}
+              {% else %}<span class="text-danger">eșuată, {{ entry.digest_date | ro_date }}</span>
+                <div class="small text-danger text-break">{{ entry.error }}</div>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <button class="btn btn-primary">Salvează</button>
+    <a class="btn btn-link" href="{{ url_for('admin.users_list') }}">Schimbă o adresă de email</a>
+  </form>
+
+  <hr>
+  <form method="post" action="{{ url_for('admin.send_notifications') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-warning">Trimite acum</button>
+    <span class="form-text ms-2">Pentru probe: trimite imediat conturilor bifate și salvate, chiar dacă au primit recent.</span>
+  </form>
+{% endblock %}

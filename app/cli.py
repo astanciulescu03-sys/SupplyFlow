@@ -54,7 +54,7 @@ def send_digest(dry_run):
     if dry_run:
         click.echo(f"Simulare: {counts['skipped']} emailuri ar fi fost pregătite.")
     else:
-        click.echo(f"Trimise: {counts['sent']}, deja trimise azi: {counts['skipped']}, eșuate: {counts['failed']}.")
+        click.echo(f"Trimise: {counts['sent']}, deja trimise în acest interval: {counts['skipped']}, eșuate: {counts['failed']}.")
     if counts["failed"]:
         raise SystemExit(1)
 

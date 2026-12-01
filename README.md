@@ -12,7 +12,7 @@ Fără un sistem comun se plătesc facturi pentru marfă care nu a sosit, se rat
 - **Depozit:** comenzi deschise **fără prețuri**, recepții (și în tranșe), anularea unei recepții greșite, stoc.
 - **Contabilitate:** facturi în RON sau EUR, curs BNR automat, comparația comandat / acceptat / facturat, aprobare, respingere, aprobare cu excepție.
 - **Admin:** utilizatori, resetare de parole, cereri de ștergere a facturilor, jurnal de audit (cine, ce, când).
-- **Email:** un sumar zilnic cu ce întârzie și ce e blocat.
+- **Email:** un sumar cu ce întârzie și ce e blocat, repetat la câteva ore, pentru conturile bifate de admin.
 
 Tehnologii: Python, Flask, Jinja2 și Bootstrap, MySQL 8.4, SQLAlchemy cu Flask-Migrate, pytest.
 
@@ -95,13 +95,13 @@ Pornind de la datele demo:
 
 | Comandă | Când | Ce face |
 |---|---|---|
-| `flask send-digest` | zilnic | trimite sumarul; `--dry-run` doar îl afișează |
+| `flask send-digest` | la fiecare oră | trimite sumarul, cel mult o dată la `DIGEST_INTERVAL_HOURS` ore (implicit 4); `--dry-run` doar îl afișează |
 | `flask retry-rates` | la fiecare oră | ia cursul pentru facturile care îl așteaptă |
 
 În **Command Prompt** (nu PowerShell), cu calea voastră în loc de `C:\cale\SupplyFlow`:
 
 ```bat
-schtasks /Create /TN "SupplyFlow sumar" /SC DAILY /ST 08:00 /TR "\"C:\cale\SupplyFlow\scripts\run_task.cmd\" send-digest"
+schtasks /Create /TN "SupplyFlow sumar" /SC HOURLY /TR "\"C:\cale\SupplyFlow\scripts\run_task.cmd\" send-digest"
 schtasks /Create /TN "SupplyFlow curs" /SC HOURLY /TR "\"C:\cale\SupplyFlow\scripts\run_task.cmd\" retry-rates"
 ```
 
@@ -109,7 +109,24 @@ Rezultatul se scrie în `instance\tasks.log`. Sarcinile rulează cât timp utili
 
 ### Email
 
-Implicit `MAIL_BACKEND=console`: emailurile sunt afișate, **nu se trimit**. Cu `MAIL_BACKEND=console`, un sumar afișat de `send-digest` (fără `--dry-run`) este notat ca trimis. Pentru trimitere reală: `MAIL_BACKEND=smtp` și variabilele `SMTP_*`, `MAIL_FROM`, `APP_URL`. Trimiterea SMTP este testată doar cu un server simulat.
+Primesc doar conturile bifate în **Admin → Notificări email** (implicit niciunul). Butonul **Trimite acum** de acolo trimite imediat, pentru probe. Adresa unui cont se schimbă din **Admin → Utilizatori**.
+
+Implicit `MAIL_BACKEND=console`: emailurile sunt afișate, **nu se trimit**, dar un sumar afișat este notat ca trimis.
+
+Pentru trimitere prin Gmail, în `.env` (nu în `.env.example` și nu în Git):
+
+```
+MAIL_BACKEND=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_TLS=true
+SMTP_USER=contul.proiectului@gmail.com
+SMTP_PASSWORD=parola_de_aplicatie_16_caractere
+MAIL_FROM=contul.proiectului@gmail.com
+APP_URL=http://localhost:5000
+```
+
+Parola de aplicație se creează la https://myaccount.google.com/apppasswords, după activarea verificării în 2 pași. După modificarea `.env`, reporniți aplicația.
 
 ## Teste
 
@@ -177,7 +194,8 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 | `/contabilitate/facturi/<id>/aprobare`, `…/respingere`, `…/cerere-stergere` | POST | Contabilitate |
 | `/contabilitate/comenzi/<id>`, `/contabilitate/receptii/<id>` (doar cele legate de facturi) | GET | Contabilitate |
 | `/admin/utilizatori`, `/admin/audit`, `/admin/cereri-facturi` | GET | Admin |
-| `/admin/utilizatori/nou`, `/admin/utilizatori/<id>/parola` | GET, POST | Admin |
+| `/admin/utilizatori/nou`, `/admin/utilizatori/<id>/parola`, `/admin/utilizatori/<id>/email`, `/admin/notificari` | GET, POST | Admin |
+| `/admin/notificari/trimite` | POST | Admin |
 | `/admin/utilizatori/<id>/dezactiveaza`, `…/reactiveaza`, `/admin/cereri-facturi/<id>` | POST | Admin |
 
 ## Decizii tehnice
@@ -189,7 +207,7 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 - **Doar `Decimal`** pentru bani, cantități și curs.
 - **Timpi în UTC**, afișați în Europe/Bucharest.
 - **Depozitul primește obiecte fără preț**, nu doar o pagină care îl ascunde.
-- **Fără dubluri:** cod unic pe formularul de recepție; unicitate în baza de date pentru număr de factură și sumar zilnic.
+- **Fără dubluri:** cod unic pe formularul de recepție; unicitate în baza de date pentru număr de factură și pentru sumar (utilizator, zi, interval).
 
 ## Limite cunoscute
 

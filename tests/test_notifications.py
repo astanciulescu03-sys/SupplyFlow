@@ -28,6 +28,10 @@ def people(app, make_user):
     ids["inactive"] = make_user("purchasing", email="plecat@example.com")
     with app.app_context():
         users.set_active(None, ids["inactive"], False)
+        # Toate bifate, ca testele să arate că rolul și starea contului contează în continuare.
+        for user_id in ids.values():
+            db.session.get(User, user_id).email_notifications = True
+        db.session.commit()
     return ids
 
 
@@ -63,6 +67,7 @@ def problems(app, people, bnr):
 
 
 def run(app, **kwargs):
+    kwargs.setdefault("slot", 2)  # interval fix: testul nu depinde de ora la care rulează
     with app.app_context():
         return notifications.send_digests(**kwargs)
 

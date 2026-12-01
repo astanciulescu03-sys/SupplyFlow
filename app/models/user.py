@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from flask_login import UserMixin
-from sqlalchemy import CheckConstraint, ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -13,6 +13,9 @@ ROLES = {
     "accounting": "Contabilitate",
     "admin": "Administrator",
 }
+
+# Rolurile care au ceva de primit pe email. Depozitul și adminul nu au.
+NOTIFIED_ROLES = ("purchasing", "accounting")
 
 
 class User(UserMixin, db.Model):
@@ -27,6 +30,8 @@ class User(UserMixin, db.Model):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20))
     active: Mapped[bool] = mapped_column(default=True)
+    # Primește sumarul pe email doar dacă administratorul a bifat contul.
+    email_notifications: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Crește la resetarea parolei, ca sesiunile deja deschise să nu mai fie valabile.
     session_version: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)

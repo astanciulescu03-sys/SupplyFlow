@@ -43,6 +43,7 @@ Aplicație web internă. Cerințe obligatorii:
 ### Conturi
 - Parola are minimum 5 caractere.
 - Adminul poate dezactiva și reactiva conturi, dar nu își poate dezactiva propriul cont.
+- Adminul poate schimba adresa de email a unui cont (cu ea se face autentificarea).
 - "Am uitat parola": utilizatorul trimite din pagina de login o cerere cu un mesaj scurt, iar adminul setează parola nouă. Resetarea închide sesiunile deschise ale contului.
 - Pentru parola uitată a adminului există `flask reset-password`.
 - La login eșuat și la cererea de resetare, auditul arată "neautentificat" și emailul, niciodată parola.
@@ -121,12 +122,14 @@ Excepția e posibilă doar dacă TOATE problemele active o permit și există cu
 | Factură blocked, cu motivele | accounting și purchasing |
 | Factură pending_rate de mai mult de o zi lucrătoare | accounting |
 
-- Nu se trimit emailuri reale: se folosește `MAIL_BACKEND=console`.
-- Un email sumar pe zi pentru fiecare utilizator activ care are ceva de văzut. Nu se trimit emailuri goale.
-- Fiecare rând se repetă zilnic până se rezolvă.
+- Implicit `MAIL_BACKEND=console` (nu se trimite nimic). Trimiterea reală se face prin SMTP (Gmail, cu parolă de aplicație), configurată doar în `.env`. Testele folosesc mereu `console`.
+- Primesc email doar conturile bifate de admin; implicit sunt toate debifate. Doar purchasing și accounting au ceva de primit.
+- Admin are butonul "Trimite acum", care trimite imediat conturilor bifate.
+- Un email sumar pentru fiecare utilizator activ și bifat care are ceva de văzut, cel mult o dată într-un interval de `DIGEST_INTERVAL_HOURS` ore (implicit 4). Nu se trimit emailuri goale.
+- Fiecare rând se repetă în fiecare interval până se rezolvă.
 - "pending_rate de mai mult de o zi lucrătoare" = de la ziua introducerii au trecut cel puțin două zile lucrătoare.
 - Emailurile nu conțin prețuri; la facturile blocate se trimit tipurile problemelor, nu detaliile.
-- Unicitate pe (utilizator, data sumarului) în baza de date. O rulare repetată nu trimite dubluri, iar un eșec poate fi reîncercat.
+- Unicitate pe (utilizator, data sumarului, interval) în baza de date. O rulare repetată nu trimite dubluri (în afară de "Trimite acum"), iar un eșec poate fi reîncercat.
 - Eroarea la un destinatar nu îi oprește pe ceilalți.
 
 ## Mod de lucru

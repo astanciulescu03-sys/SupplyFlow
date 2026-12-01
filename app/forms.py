@@ -45,6 +45,12 @@ class UserForm(FlaskForm):
     submit = SubmitField("Creează contul")
 
 
+class EmailForm(FlaskForm):
+    email = StringField("Adresa de email", validators=_email_validators(),
+                        filters=[lambda value: value.strip() if value else value])
+    submit = SubmitField("Salvează adresa")
+
+
 class NewPasswordForm(FlaskForm):
     password = PasswordField("Parola nouă", validators=_password_validators())
     confirm = PasswordField(

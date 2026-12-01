@@ -86,6 +86,9 @@ ACCESS = {
     "admin.invoice_requests": ADMIN,
     "admin.decide_invoice_request": ADMIN,
     "admin.audit_log": ADMIN,
+    "admin.change_email": ADMIN,
+    "admin.email_notifications": ADMIN,
+    "admin.send_notifications": ADMIN,
 }
 
 

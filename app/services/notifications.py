@@ -1,6 +1,7 @@
-"""Sumarul zilnic pe email: ce întârzie și ce e blocat.
+"""Sumarul periodic pe email: ce întârzie și ce e blocat.
 
 Emailurile nu conțin prețuri. Depozitul și adminul nu au nimic de primit.
+Primesc doar conturile active pe care administratorul le-a bifat.
 """
 
 import logging
@@ -95,27 +96,56 @@ def compose(user, sections, today):
 
 
 def _recipients():
-    query = db.select(User).where(User.active).order_by(User.id)
+    query = db.select(User).where(User.active, User.email_notifications).order_by(User.id)
     return db.session.execute(query).scalars().all()
 
 
-def _claim(user_id, today):
-    """Rândul de jurnal al zilei, blocat. O rulare simultană așteaptă aici până la commit."""
+def current_slot():
+    """Intervalul din zi în care suntem, după ora din România."""
+    return to_local(utcnow()).hour // current_app.config["DIGEST_INTERVAL_HOURS"]
+
+
+def last_entries(user_ids):
+    """{id utilizator: ultimul rând din jurnalul de trimiteri}."""
+    result = {}
+    for user_id in user_ids:
+        query = (
+            db.select(NotificationLog)
+            .where(NotificationLog.user_id == user_id)
+            .order_by(NotificationLog.digest_date.desc(), NotificationLog.slot.desc())
+            .limit(1)
+        )
+        if entry := db.session.execute(query).scalar_one_or_none():
+            result[user_id] = entry
+    return result
+
+
+def _claim(user_id, today, slot):
+    """Rândul de jurnal al intervalului, blocat. O rulare simultană așteaptă aici până la commit."""
     statement = mysql_insert(NotificationLog).values(
-        user_id=user_id, digest_date=today, status="failed", content_summary=""
+        user_id=user_id, digest_date=today, slot=slot, status="failed", content_summary=""
     )
     db.session.execute(statement.on_duplicate_key_update(user_id=NotificationLog.user_id))
     return db.session.execute(
         db.select(NotificationLog)
-        .where(NotificationLog.user_id == user_id, NotificationLog.digest_date == today)
+        .where(
+            NotificationLog.user_id == user_id,
+            NotificationLog.digest_date == today,
+            NotificationLog.slot == slot,
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one()
 
 
-def send_digests(today=None, *, dry_run=False):
-    """Întoarce {"sent": n, "skipped": n, "failed": n}."""
+def send_digests(today=None, *, dry_run=False, slot=None, force=False, actor=None):
+    """Întoarce {"sent": n, "skipped": n, "failed": n}.
+
+    force trimite chiar dacă în intervalul curent s-a trimis deja (butonul "Trimite acum").
+    """
     today = today or local_today()
+    slot = current_slot() if slot is None else slot
+    actor_id = actor.id if actor is not None else None
     sections = sections_by_role(today)
     messages = []
     for user in _recipients():
@@ -131,8 +161,8 @@ def send_digests(today=None, *, dry_run=False):
             counts["skipped"] += 1
             continue
         try:
-            entry = _claim(user_id, today)
-            if entry.status == "sent":
+            entry = _claim(user_id, today, slot)
+            if entry.status == "sent" and not force:
                 db.session.rollback()
                 counts["skipped"] += 1
                 continue
@@ -141,13 +171,14 @@ def send_digests(today=None, *, dry_run=False):
                 mail.send(email, subject, body)
             except Exception as error:  # eroarea la un destinatar nu îi oprește pe ceilalți
                 log.exception("Sumarul nu a putut fi trimis utilizatorului %s", user_id)
-                entry.status, entry.error = "failed", f"{type(error).__name__}: {error}"[:500]
+                entry.status, entry.error, entry.sent_at = "failed", f"{type(error).__name__}: {error}"[:500], None
                 counts["failed"] += 1
             else:
                 entry.status, entry.error, entry.sent_at = "sent", None, utcnow()
                 counts["sent"] += 1
             audit.record(
                 f"digest_{entry.status}", "notification", entry.id,
+                user=db.session.get(User, actor_id) if actor_id else None,
                 new={"recipient_id": user_id, "date": today.isoformat(), "summary": summary},
             )
             db.session.commit()

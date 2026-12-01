@@ -33,6 +33,7 @@
           <td>{{ 'activ' if user.active else 'dezactivat' }}</td>
           <td class="d-flex gap-2">
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.reset_password', user_id=user.id) }}">Resetează parola</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.change_email', user_id=user.id) }}">Schimbă emailul</a>
             {% if user.id != current_user.id %}
               <form method="post" action="{{ url_for('admin.deactivate_user' if user.active else 'admin.activate_user', user_id=user.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

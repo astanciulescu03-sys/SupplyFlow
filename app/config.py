@@ -53,8 +53,12 @@ def _mail():
     port = env("SMTP_PORT", "").strip() or "587"
     if not port.isdecimal():
         raise ConfigError("SMTP_PORT trebuie să fie un număr.")
+    hours = env("DIGEST_INTERVAL_HOURS", "").strip() or "4"
+    if not hours.isdecimal() or not 1 <= int(hours) <= 24:
+        raise ConfigError("DIGEST_INTERVAL_HOURS trebuie să fie un număr între 1 și 24.")
     return {
         "MAIL_BACKEND": backend,
+        "DIGEST_INTERVAL_HOURS": int(hours),
         "SMTP_HOST": env("SMTP_HOST", "").strip(),
         "SMTP_PORT": int(port),
         "SMTP_USER": env("SMTP_USER", "").strip(),
@@ -85,6 +89,7 @@ def _testing():
     return _common() | {
         "TESTING": True,
         "MAIL_BACKEND": "console",
+        "DIGEST_INTERVAL_HOURS": 4,
         "SQLALCHEMY_DATABASE_URI": require_test_database(_required("TEST_DATABASE_URL")),
     }
 

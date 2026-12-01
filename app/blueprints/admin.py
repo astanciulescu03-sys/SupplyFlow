@@ -1,15 +1,16 @@
 from datetime import date
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..extensions import db
-from ..forms import NewPasswordForm, UserForm
-from ..models import AuditLog, User
+from ..forms import EmailForm, NewPasswordForm, UserForm
+from ..models import NOTIFIED_ROLES, AuditLog, User
 from ..security import role_required
-from ..services import audit, invoices, users
+from ..services import audit, invoices, notifications, users
 from ..services.errors import BusinessError
 from ..timeutils import local_day_range_utc
+from .common import to_int
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -77,6 +78,57 @@ def reset_password(user_id):
             flash("Parola a fost resetată.", "success")
             return redirect(url_for("admin.users_list"))
     return render_template("admin/reset_password.html", form=form, user=user)
+
+
+@bp.route("/utilizatori/<int:user_id>/email", methods=["GET", "POST"])
+@role_required("admin")
+def change_email(user_id):
+    user = db.session.get(User, user_id) or abort(404)
+    form = EmailForm(obj=user)
+    if form.validate_on_submit():
+        try:
+            changed = users.change_email(current_user, user_id, form.email.data)
+        except users.UserError as error:
+            flash(str(error), "danger")
+        else:
+            flash("Adresa a fost schimbată." if changed else "Adresa a rămas aceeași.", "success")
+            return redirect(url_for("admin.users_list"))
+        user = db.session.get(User, user_id)
+    return render_template("admin/change_email.html", form=form, user=user)
+
+
+@bp.route("/notificari", methods=["GET", "POST"])
+@role_required("admin")
+def email_notifications():
+    if request.method == "POST":
+        enabled = {to_int(value) for value in request.form.getlist("user_id")}
+        changed = users.set_email_notifications(current_user, enabled)
+        flash("Setările au fost salvate." if changed else "Nu s-a schimbat nimic.", "success")
+        return redirect(url_for("admin.email_notifications"))
+    all_users = db.session.execute(db.select(User).order_by(User.name)).scalars().all()
+    return render_template(
+        "admin/notifications.html",
+        users=all_users,
+        notified_roles=NOTIFIED_ROLES,
+        last=notifications.last_entries([user.id for user in all_users]),
+        smtp=current_app.config["MAIL_BACKEND"] == "smtp",
+        sender=current_app.config["MAIL_FROM"],
+        hours=current_app.config["DIGEST_INTERVAL_HOURS"],
+    )
+
+
+@bp.post("/notificari/trimite")
+@role_required("admin")
+def send_notifications():
+    counts = notifications.send_digests(force=True, actor=current_user)
+    if counts["failed"]:
+        flash(f"Trimise: {counts['sent']}, eșuate: {counts['failed']}. Eroarea apare în tabel.", "danger")
+    elif counts["sent"]:
+        done = "trimise" if current_app.config["MAIL_BACKEND"] == "smtp" else "afișate în terminal"
+        flash(f"Emailuri {done}: {counts['sent']}.", "success")
+    else:
+        flash("Nu s-a trimis nimic: niciun cont bifat nu are ceva de primit.", "info")
+    return redirect(url_for("admin.email_notifications"))
 
 
 @bp.get("/cereri-facturi")

@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
-from ..models import ROLES, PasswordResetRequest, User
+from ..models import NOTIFIED_ROLES, ROLES, PasswordResetRequest, User
 from ..timeutils import utcnow
 from . import audit
 
@@ -127,6 +127,58 @@ def set_active(actor, user_id, active):
     )
     db.session.commit()
     return user
+
+
+def change_email(actor, user_id, email):
+    """Întoarce True dacă adresa s-a schimbat. Cu adresa nouă se face și autentificarea."""
+    email = normalize_email(email)
+    if len(email) > 255 or not re.match(EMAIL_PATTERN, email):
+        raise UserError("Adresa de email nu este validă.")
+    user = _lock(user_id).get(user_id)
+    if user is None:
+        db.session.rollback()
+        raise UserError("Utilizatorul nu există.")
+    old = user.email
+    if old == email:
+        db.session.rollback()
+        return False
+    user.email = email
+    try:
+        db.session.flush()
+    except IntegrityError:
+        db.session.rollback()
+        raise UserError("Există deja un cont cu acest email.") from None
+    audit.record("user_email_changed", "user", user.id, user=actor,
+                 old={"email": old}, new={"email": email})
+    db.session.commit()
+    return True
+
+
+def set_email_notifications(actor, enabled_ids):
+    """Bifează conturile din enabled_ids și le debifează pe celelalte. Întoarce câte s-au schimbat.
+
+    Se ating doar conturile active din rolurile care au ceva de primit.
+    """
+    query = (
+        db.select(User)
+        .where(User.role.in_(NOTIFIED_ROLES), User.active)
+        .order_by(User.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    changed = 0
+    for user in db.session.execute(query).scalars().all():
+        wanted = user.id in enabled_ids
+        if user.email_notifications == wanted:
+            continue
+        user.email_notifications = wanted
+        changed += 1
+        audit.record(
+            "email_notifications_on" if wanted else "email_notifications_off", "user", user.id,
+            user=actor, old={"email_notifications": not wanted}, new={"email_notifications": wanted},
+        )
+    db.session.commit()
+    return changed
 
 
 def _open_requests(user_id):
