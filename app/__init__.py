@@ -5,6 +5,7 @@ from . import models  # noqa: F401  (înregistrează tabelele pentru migrări)
 from .cli import register_commands
 from .config import load_config
 from .extensions import csrf, db, login_manager, migrate
+from .security import require_login
 from .services.numbers import format_money, format_quantity
 from .timeutils import to_local
 
@@ -17,6 +18,7 @@ def create_app(config_name="development"):
     migrate.init_app(app, db)
     csrf.init_app(app)
     login_manager.init_app(app)
+    app.before_request(require_login)
 
     from .blueprints import accounting, admin, auth, main, purchasing, warehouse
 

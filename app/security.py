@@ -3,7 +3,7 @@
 from functools import wraps
 from urllib.parse import urlsplit
 
-from flask import abort, url_for
+from flask import abort, request, url_for
 from flask_login import current_user, login_required
 
 from .extensions import db, login_manager
@@ -15,6 +15,19 @@ HOME_ENDPOINTS = {
     "accounting": "accounting.index",
     "admin": "admin.users_list",
 }
+
+# Singurele rute deschise fără autentificare. Orice altă rută o cere, chiar fără decorator.
+PUBLIC_ENDPOINTS = frozenset({"static", "auth.login", "auth.forgot_password"})
+
+
+def require_login():
+    """Rulează înaintea fiecărei cereri. Rolurile le verifică în plus role_required."""
+    # endpoint gol: adresă sau metodă inexistentă, deci răspunsul rămâne 404 sau 405.
+    if request.endpoint is None or request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    if not current_user.is_authenticated:
+        return login_manager.unauthorized()
+    return None
 
 
 @login_manager.user_loader

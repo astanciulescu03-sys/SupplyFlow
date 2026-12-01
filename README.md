@@ -147,6 +147,39 @@ Testele rulează **doar** pe `aprovizionare_test`, pe care o golesc, și refuză
 
 **Conturi:** parola are minimum 5 caractere; resetarea o face adminul la cerere.
 
+## Drepturi de acces
+
+Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola” și fișierele statice. În plus, fiecare rută verifică rolul pe server. Rolul și starea contului se citesc la fiecare cerere. Inventarul de mai jos este verificat de `tests/test_security_access.py`.
+
+| Rute | Metode | Cine are acces |
+|---|---|---|
+| `/login`, `/parola-uitata` | GET, POST | oricine |
+| `/static/…` | GET | oricine |
+| `/` | GET | orice utilizator autentificat |
+| `/logout` | POST | orice utilizator autentificat |
+| `/achizitii/`, `/achizitii/intarziate`, `/achizitii/stoc` | GET | Achiziții |
+| `/achizitii/comenzi/noua`, `/achizitii/comenzi/<id>/editare` | GET, POST | Achiziții |
+| `/achizitii/comenzi/<id>` | GET | Achiziții |
+| `/achizitii/comenzi/<id>/data`, `/achizitii/comenzi/<id>/anulare` | POST | Achiziții |
+| `/achizitii/linii/<id>/inchide`, `/achizitii/linii/<id>/redeschide` | POST | Achiziții |
+| `/achizitii/in-asteptare` | GET | Achiziții |
+| `/achizitii/in-asteptare/<id>` | POST | Achiziții |
+| `/achizitii/regularizare` | GET, POST | Achiziții |
+| `/achizitii/receptii`, `/achizitii/receptii/<id>` | GET | Achiziții |
+| `/achizitii/facturi-blocate`, `/achizitii/facturi-blocate/<id>` | GET | Achiziții |
+| `/achizitii/furnizori`, `/achizitii/produse` | GET | Achiziții |
+| `/achizitii/furnizori/nou`, `/achizitii/furnizori/<id>`, `/achizitii/produse/nou`, `/achizitii/produse/<id>` | GET, POST | Achiziții |
+| `/depozit/`, `/depozit/receptii`, `/depozit/receptii/<id>`, `/depozit/stoc` | GET | Depozit |
+| `/depozit/receptii/noua`, `/depozit/comenzi/<id>/receptie` | GET, POST | Depozit |
+| `/depozit/receptii/<id>/anulare` | POST | Depozit |
+| `/contabilitate/`, `/contabilitate/facturi/<id>` | GET | Contabilitate |
+| `/contabilitate/facturi/noua`, `/contabilitate/facturi/<id>/editare` | GET, POST | Contabilitate |
+| `/contabilitate/facturi/<id>/aprobare`, `…/respingere`, `…/cerere-stergere` | POST | Contabilitate |
+| `/contabilitate/comenzi/<id>`, `/contabilitate/receptii/<id>` (doar cele legate de facturi) | GET | Contabilitate |
+| `/admin/utilizatori`, `/admin/audit`, `/admin/cereri-facturi` | GET | Admin |
+| `/admin/utilizatori/nou`, `/admin/utilizatori/<id>/parola` | GET, POST | Admin |
+| `/admin/utilizatori/<id>/dezactiveaza`, `…/reactiveaza`, `/admin/cereri-facturi/<id>` | POST | Admin |
+
 ## Decizii tehnice
 
 - **Logica în servicii** (`app/services/`); rutele validează și verifică drepturile pe server.
@@ -163,6 +196,7 @@ Testele rulează **doar** pe `aprovizionare_test`, pe care o golesc, și refuză
 - Parole de minimum 5 caractere și fără limitare a încercărilor de login.
 - Utilizatorul nu își poate schimba singur parola; rolul unui cont nu se editează.
 - Jurnalul de audit conține valorile facturilor, deci adminul le vede acolo.
+- Depozitul vede textul motivului scris de Achiziții la acceptarea sau respingerea mărfii. E text liber: nu scrieți prețuri în el.
 - Un singur depozit; stocul are doar intrări din recepții (nu există ieșiri).
 - Doar RON și EUR; prețul unitar are 2 zecimale (articolele mărunte se comandă pe pachet).
 - `flask run` este serverul de dezvoltare: pentru producție sunt necesare un server WSGI și HTTPS.
