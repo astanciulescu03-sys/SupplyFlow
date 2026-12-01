@@ -1,0 +1,6 @@
+{# Starea comenzii: roșu dacă e întârziată, altfel culoarea stării. #}
+{% macro order_status(order, overdue) -%}
+  {%- set colors = {'open': 'text-bg-warning', 'partially_received': 'badge-orange',
+                    'received': 'text-bg-success', 'cancelled': 'text-bg-secondary'} -%}
+  <span class="badge {{ 'text-bg-danger' if overdue else colors[order.status] }}">{{ order.status_label }}{% if overdue %} / întârziată{% endif %}</span>
+{%- endmacro %}

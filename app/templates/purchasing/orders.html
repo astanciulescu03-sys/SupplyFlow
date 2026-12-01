@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import order_status %}
 
 {% block content %}
   <div class="d-flex justify-content-between align-items-center mb-3">
@@ -15,10 +16,7 @@
           <td>{{ order.order_date | ro_date }}</td>
           <td>{{ order.expected_date | ro_date }}</td>
           <td>{{ order.currency }}</td>
-          <td>
-            {{ order.status_label }}
-            {% if order.id in overdue_ids %}<span class="badge text-bg-danger">întârziată</span>{% endif %}
-          </td>
+          <td>{{ order_status(order, order.id in overdue_ids) }}</td>
         </tr>
       {% else %}
         <tr><td colspan="6">Nu există comenzi.</td></tr>

@@ -17,19 +17,52 @@
     </form>
 
     {% if supplier_id %}
-      <form method="get">
-        <input type="hidden" name="supplier_id" value="{{ supplier_id }}">
-        <label class="form-label" for="order_id">2. Comanda</label>
-        <div class="d-flex gap-2">
-          <select class="form-select" id="order_id" name="order_id">
-            <option value="">fără comandă</option>
-            {% for order in orders %}
-              <option value="{{ order.id }}">{{ order.number }} din {{ order.order_date | ro_date }} ({{ order.status_label }})</option>
-            {% endfor %}
-          </select>
-          <button class="btn btn-primary">Continuă</button>
+      <h2 class="h6">2. Comanda</h2>
+      <div class="row g-2 mb-2">
+        <div class="col-sm-7">
+          <label class="form-label" for="order-search">Numărul comenzii</label>
+          <input class="form-control" type="search" id="order-search" autocomplete="off" placeholder="de exemplu 0002">
         </div>
-      </form>
+        <div class="col-sm-5">
+          <label class="form-label" for="order-date">Data comenzii</label>
+          <input class="form-control" type="date" id="order-date">
+        </div>
+      </div>
+      <div class="list-group overflow-auto mb-2" style="max-height: 20rem" id="order-list">
+        <a class="list-group-item list-group-item-action"
+           href="{{ url_for('accounting.new_invoice', supplier_id=supplier_id, order_id='') }}">fără comandă</a>
+        {% for order in orders %}
+          <a class="list-group-item list-group-item-action" data-number="{{ order.number }}"
+             data-date="{{ order.order_date.isoformat() }}"
+             href="{{ url_for('accounting.new_invoice', supplier_id=supplier_id, order_id=order.id) }}">
+            <strong>{{ order.number }}</strong> din {{ order.order_date | ro_date }} ({{ order.status_label }})
+          </a>
+        {% endfor %}
+      </div>
+      <p class="form-text" id="order-empty" hidden>Nicio comandă nu se potrivește.</p>
+
+      <script>
+        (() => {
+          const search = document.getElementById("order-search");
+          const day = document.getElementById("order-date");
+          const orders = [...document.querySelectorAll("#order-list [data-number]")];
+          const filter = () => {
+            const wanted = search.value.trim().toLowerCase();
+            let shown = 0;
+            for (const order of orders) {
+              const matches = order.dataset.number.toLowerCase().includes(wanted)
+                && (!day.value || order.dataset.date === day.value);
+              // list-group-item are display propriu, deci atributul hidden nu ajunge.
+              order.classList.toggle("d-none", !matches);
+              shown += matches;
+            }
+            document.getElementById("order-empty").hidden = shown > 0;
+          };
+          search.addEventListener("input", filter);
+          day.addEventListener("input", filter);
+          filter();
+        })();
+      </script>
     {% endif %}
   </div>
 {% endblock %}

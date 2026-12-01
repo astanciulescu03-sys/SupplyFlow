@@ -80,15 +80,24 @@
       <div class="col-md-3">
         <label class="form-label" for="net_total">Total net</label>
         <input class="form-control" id="net_total" name="net_total" value="{{ values.get('net_total', '') }}" inputmode="decimal">
+        <div class="form-text" data-computed="net_total"></div>
       </div>
       <div class="col-md-3">
         <label class="form-label" for="vat_total">Total TVA</label>
         <input class="form-control" id="vat_total" name="vat_total" value="{{ values.get('vat_total', '') }}" inputmode="decimal">
+        <div class="form-text" data-computed="vat_total"></div>
       </div>
       <div class="col-md-3">
         <label class="form-label" for="total">Total de plată</label>
         <input class="form-control" id="total" name="total" value="{{ values.get('total', '') }}" inputmode="decimal">
+        <div class="form-text" data-computed="total"></div>
       </div>
+    </div>
+
+    <p class="form-text">Comparați calculul cu factura de la furnizor. Preluați-l doar dacă se potrivește.</p>
+    <div class="d-flex gap-2 align-items-center mb-3">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="use-totals" disabled>Preia totalurile calculate</button>
+      <span class="form-text mt-0" id="totals-message" role="status"></span>
     </div>
 
     <button class="btn btn-primary">Salvează factura</button>
@@ -103,5 +112,73 @@
       const button = event.target.closest("[data-remove-line]");
       if (button) button.closest("tr").remove();
     });
+
+    // Totalurile din linii le calculează serverul, cu aceeași rotunjire ca la verificare.
+    const totalNames = ["net_total", "vat_total", "total"];
+    const useTotals = document.getElementById("use-totals");
+    const totalsMessage = document.getElementById("totals-message");
+    let computed = null;
+    let timer = null;
+    let latest = 0;
+
+    // Suma în bani întregi, ca să nu comparăm numere cu virgulă mobilă.
+    const cents = (text) => {
+      const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text.trim());
+      return match ? Number(match[1] + (match[2] || "").padEnd(2, "0")) : null;
+    };
+
+    function showTotals() {
+      for (const name of totalNames) {
+        const hint = document.querySelector(`[data-computed="${name}"]`);
+        const typed = cents(document.getElementById(name).value);
+        const differs = computed !== null && typed !== null && Math.abs(typed - cents(computed[name])) > 1;
+        hint.textContent = computed ? `Calculat din linii: ${computed[name]}${differs ? " (diferă)" : ""}` : "";
+        hint.classList.toggle("text-danger", differs);
+        hint.classList.toggle("fw-semibold", differs);
+      }
+      useTotals.disabled = computed === null;
+    }
+
+    async function loadTotals(request) {
+      const query = new URLSearchParams();
+      for (const row of lines.querySelectorAll("tr")) {
+        for (const name of ["quantity", "unit_price", "vat_rate"]) {
+          query.append(name, row.querySelector(`[name="${name}"]`).value);
+        }
+      }
+      let result;
+      try {
+        const response = await fetch(`{{ url_for('accounting.invoice_totals') }}?${query}`);
+        result = await response.json();
+      } catch (error) {
+        result = { error: "Totalurile nu au putut fi calculate. Reîncărcați pagina." };
+      }
+      if (request !== latest) return; // între timp s-au schimbat liniile
+      computed = result.error ? null : result;
+      totalsMessage.textContent = result.error || "";
+      showTotals();
+    }
+
+    function refreshTotals() {
+      computed = null; // un calcul vechi nu mai poate fi preluat
+      totalsMessage.textContent = "";
+      showTotals();
+      clearTimeout(timer);
+      const request = ++latest;
+      timer = setTimeout(() => loadTotals(request), 300);
+    }
+
+    lines.addEventListener("input", refreshTotals);
+    lines.addEventListener("click", (event) => {
+      if (event.target.closest("[data-remove-line]")) refreshTotals();
+    });
+    for (const name of totalNames) {
+      document.getElementById(name).addEventListener("input", showTotals);
+    }
+    useTotals.addEventListener("click", () => {
+      for (const name of totalNames) document.getElementById(name).value = computed[name];
+      showTotals();
+    });
+    refreshTotals();
   </script>
 {% endblock %}

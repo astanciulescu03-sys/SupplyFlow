@@ -6,7 +6,13 @@ from ..models import CURRENCIES, EDITABLE_STATUSES, Invoice, PurchaseOrder, Rece
 from ..security import role_required
 from ..services import catalog, invoices, matching, orders, receiving
 from ..services.errors import BusinessError
-from ..services.numbers import parse_money, parse_price, parse_quantity, parse_vat_rate
+from ..services.numbers import (
+    format_money,
+    parse_money,
+    parse_price,
+    parse_quantity,
+    parse_vat_rate,
+)
 from ..timeutils import local_today
 from .common import get_or_404, to_date, to_int
 
@@ -107,6 +113,27 @@ def new_invoice():
     order = db.session.get(PurchaseOrder, order_id) if order_id else None
     values = {"invoice_date": local_today().isoformat(), "currency": order.currency if order else "RON"}
     return _form(None, supplier_id, order_id, values, [])
+
+
+@bp.get("/facturi/totaluri")
+@role_required("accounting")
+def invoice_totals():
+    """Totalurile calculate din linii, pentru formular. Nu salvează nimic."""
+    columns = [request.args.getlist(name) for name in ("quantity", "unit_price", "vat_rate")]
+    if len({len(column) for column in columns}) != 1:
+        abort(400)
+    try:
+        lines = [
+            invoices.LineData("", parse_quantity(quantity), parse_price(price), parse_vat_rate(vat))
+            for quantity, price, vat in zip(*columns)
+            if quantity.strip() or price.strip()  # aceleași rânduri ca la salvare
+        ]
+    except BusinessError as error:
+        return {"error": str(error)}
+    if not lines:
+        return {"error": "Completați cel puțin un rând."}
+    net, vat, total = invoices.computed_totals(lines)
+    return {"net_total": format_money(net), "vat_total": format_money(vat), "total": format_money(total)}
 
 
 @bp.get("/facturi/<int:invoice_id>")

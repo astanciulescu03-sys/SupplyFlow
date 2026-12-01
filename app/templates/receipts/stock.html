@@ -2,11 +2,13 @@
 
 {% block content %}
   <h1 class="h3 mb-3">Stoc</h1>
+  <input class="form-control mb-3" type="search" id="stock-search" autocomplete="off"
+         placeholder="Caută după cod sau denumire" aria-label="Caută după cod sau denumire">
   <table class="table">
     <thead><tr><th>Cod</th><th>Produs</th><th>Cantitate</th></tr></thead>
-    <tbody>
+    <tbody id="stock-rows">
       {% for product, quantity in levels %}
-        <tr>
+        <tr data-search="{{ product.sku }} {{ product.name }}">
           <td>{{ product.sku }}</td>
           <td>{{ product.name }}</td>
           <td>{{ quantity | qty }} {{ product.unit }}</td>
@@ -16,4 +18,25 @@
       {% endfor %}
     </tbody>
   </table>
+  <p id="stock-empty" hidden>Niciun produs nu se potrivește.</p>
+
+  <script>
+    (() => {
+      // Fără diferență între litere mari și mici sau cu și fără diacritice.
+      const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+      const search = document.getElementById("stock-search");
+      const rows = [...document.querySelectorAll("#stock-rows tr[data-search]")];
+      const filter = () => {
+        const wanted = plain(search.value);
+        let shown = 0;
+        for (const row of rows) {
+          row.hidden = !plain(row.dataset.search).includes(wanted);
+          shown += !row.hidden;
+        }
+        document.getElementById("stock-empty").hidden = !rows.length || shown > 0;
+      };
+      search.addEventListener("input", filter);
+      filter();
+    })();
+  </script>
 {% endblock %}

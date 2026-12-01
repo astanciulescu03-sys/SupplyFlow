@@ -113,6 +113,7 @@ def order_detail(order_id):
         has_receipts=orders.has_receipts(order),
         receipts=receiving.list_receipts(order.id),
         today=local_today(),
+        overdue=any(line.order_id == order.id for line, _ in orders.overdue_lines()),
     )
 
 

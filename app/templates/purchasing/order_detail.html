@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "_status.html" import order_status %}
 
 {% block content %}
   {% set cancelled = order.status == 'cancelled' %}
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">{{ order.number }} <span class="badge text-bg-secondary">{{ order.status_label }}</span></h1>
+    <h1 class="h3 mb-0">{{ order.number }} {{ order_status(order, overdue) }}</h1>
     {% if not cancelled and not has_receipts and order.status != 'received' %}
       <a class="btn btn-outline-primary" href="{{ url_for('purchasing.edit_order', order_id=order.id) }}">Editează</a>
     {% endif %}

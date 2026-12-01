@@ -70,6 +70,7 @@ ACCESS = {
     "warehouse.stock": WAREHOUSE,
     "accounting.index": ACCOUNTING,
     "accounting.new_invoice": ACCOUNTING,
+    "accounting.invoice_totals": ACCOUNTING,
     "accounting.invoice_detail": ACCOUNTING,
     "accounting.edit_invoice": ACCOUNTING,
     "accounting.approve_invoice": ACCOUNTING,

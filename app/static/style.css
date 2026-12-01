@@ -151,3 +151,9 @@
   font-size: 0.8rem;
   letter-spacing: 0.2rem;
 }
+
+/* Comandă primită parțial, la timp. Bootstrap nu are portocaliu printre culorile de bază. */
+.badge-orange {
+  color: #000;
+  background-color: #fd7e14;
+}

@@ -172,7 +172,7 @@ Implicit, orice rută cere autentificare. Excepții: login, „Am uitat parola�
 | `/depozit/`, `/depozit/receptii`, `/depozit/receptii/<id>`, `/depozit/stoc` | GET | Depozit |
 | `/depozit/receptii/noua`, `/depozit/comenzi/<id>/receptie` | GET, POST | Depozit |
 | `/depozit/receptii/<id>/anulare` | POST | Depozit |
-| `/contabilitate/`, `/contabilitate/facturi/<id>` | GET | Contabilitate |
+| `/contabilitate/`, `/contabilitate/facturi/<id>`, `/contabilitate/facturi/totaluri` | GET | Contabilitate |
 | `/contabilitate/facturi/noua`, `/contabilitate/facturi/<id>/editare` | GET, POST | Contabilitate |
 | `/contabilitate/facturi/<id>/aprobare`, `…/respingere`, `…/cerere-stergere` | POST | Contabilitate |
 | `/contabilitate/comenzi/<id>`, `/contabilitate/receptii/<id>` (doar cele legate de facturi) | GET | Contabilitate |
