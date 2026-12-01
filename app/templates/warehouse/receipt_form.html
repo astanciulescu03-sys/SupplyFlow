@@ -3,7 +3,8 @@
 {% macro extra_row(row) %}
   <tr>
     <td>
-      <select class="form-select" name="extra_product_id" aria-label="Produs">
+      <select class="form-select" name="extra_product_id" aria-label="Produs" data-picker="produs"
+              data-placeholder="cod sau denumire; gol = nu e în catalog">
         <option value="">nu e în catalog</option>
         {% for product in products %}
           <option value="{{ product.id }}" {{ 'selected' if row.product_id == product.id|string }}>{{ product.sku }} - {{ product.name }} ({{ product.unit }})</option>
@@ -30,7 +31,7 @@
           <strong>{{ order.supplier }}</strong>
         {% else %}
           <label class="form-label" for="supplier_id">Furnizor</label>
-          <select class="form-select" id="supplier_id" name="supplier_id" data-supplier-picker>
+          <select class="form-select" id="supplier_id" name="supplier_id" data-picker="furnizor">
             <option value="">alegeți furnizorul</option>
             {% for supplier in suppliers %}
               <option value="{{ supplier.id }}" {{ 'selected' if values.get('supplier_id') == supplier.id|string }}>{{ supplier.name }}</option>
@@ -81,7 +82,7 @@
     <button type="button" class="btn btn-outline-secondary" id="add-extra">Adaugă marfă necomandată</button>
     <button class="btn btn-primary" id="save">Înregistrează recepția</button>
   </form>
-  <script src="{{ url_for('static', filename='supplier-picker.js') }}"></script>
+  <script src="{{ url_for('static', filename='search-picker.js') }}"></script>
 
   <script>
     const extras = document.getElementById("extras");

@@ -147,10 +147,10 @@ def test_supplier_search_is_on_the_three_forms(world, make_user, login, app):
         (world.warehouse, "/depozit/receptii/noua"),
     ):
         html = client.get(url).get_data(as_text=True)
-        assert 'name="supplier_id"' in html and "data-supplier-picker" in html, url
-        assert "/static/supplier-picker.js" in html, url
+        assert 'name="supplier_id"' in html and 'data-picker="furnizor"' in html, url
+        assert "/static/search-picker.js" in html, url
     with app.test_client() as anonymous:
-        response = anonymous.get("/static/supplier-picker.js")
+        response = anonymous.get("/static/search-picker.js")
         assert response.status_code == 200
         response.close()
 
@@ -176,3 +176,32 @@ def test_pending_menu_link_blinks_only_while_something_waits(world):
     assert highlighted()
     world.run(receiving.cancel_receipt, second, "greșită")
     assert not highlighted()
+
+
+def test_product_search_is_wherever_a_product_is_chosen(world):
+    world.receive({world.l1: "4"}, extras=[receiving.ExtraLine(D("1"), description="Necunoscut")])
+    for client, url in (
+        (world.purchasing, "/achizitii/comenzi/noua"),
+        (world.purchasing, "/achizitii/in-asteptare"),
+        (world.warehouse, "/depozit/receptii/noua"),
+        (world.warehouse, "/depozit/stoc"),
+    ):
+        html = client.get(url).get_data(as_text=True)
+        assert 'data-picker="produs"' in html and "/static/search-picker.js" in html, url
+
+
+@pytest.mark.parametrize("currency, shown", [("EUR", True), ("RON", False)])
+def test_invoice_totals_in_lei_are_informative(currency, shown, world, make_user, login, bnr):
+    make_user("accounting")
+    client = login("accounting@example.com")
+    response = client.post("/contabilitate/facturi/noua", data={
+        "supplier_id": str(world.supplier), "order_id": "", "number": "F-1",
+        "invoice_date": "2026-11-21", "due_date": "", "currency": currency,
+        "net_total": "36", "vat_total": "7,56", "total": "43,56", "order_line_id": [""],
+        "description": ["x"], "quantity": ["300"], "unit_price": ["0,12"], "vat_rate": ["21"],
+    })
+    html = client.get(response.location).get_data(as_text=True)
+    assert ("În lei (informativ)" in html) is shown
+    if shown:  # cursul din fișierul de test: 5,30
+        for amount in ("190,80 RON", "40,07 RON", "230,87 RON"):
+            assert amount in html, amount

@@ -47,13 +47,14 @@
   </table>
 
   <table class="table w-auto">
-    <thead><tr><th></th><th class="text-end">Pe factură</th><th class="text-end">Calculat din linii</th></tr></thead>
+    <thead><tr><th></th><th class="text-end">Pe factură</th><th class="text-end">Calculat din linii</th>{% if computed_ron %}<th class="text-end">În lei (informativ)</th>{% endif %}</tr></thead>
     <tbody>
       {% for label, declared, calculated in [('Total net', invoice.net_total, computed[0]), ('TVA', invoice.vat_total, computed[1]), ('Total', invoice.total, computed[2])] %}
         <tr class="{{ 'table-warning' if (declared - calculated)|abs > 0.01 }}">
           <th>{{ label }}</th>
           <td class="text-end">{{ declared | money }} {{ invoice.currency }}</td>
           <td class="text-end">{{ calculated | money }} {{ invoice.currency }}</td>
+          {% if computed_ron %}<td class="text-end">{{ computed_ron[loop.index0] | money }} RON</td>{% endif %}
         </tr>
       {% endfor %}
     </tbody>

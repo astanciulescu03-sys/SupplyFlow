@@ -9,7 +9,8 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="token" value="{{ consume_form.get('token', '') }}">
       <div class="col-md-4">
-        <select class="form-select" name="product_id" aria-label="Produs consumat">
+        <select class="form-select" name="product_id" aria-label="Produs consumat" data-picker="produs"
+                data-placeholder="produs: cod sau denumire">
           <option value="">alegeți produsul</option>
           {% for product, quantity in levels if quantity > 0 %}
             <option value="{{ product.id }}" {{ 'selected' if consume_form.get('product_id') == product.id|string }}>{{ product.sku }} - {{ product.name }} ({{ quantity | qty }} {{ product.unit }})</option>
@@ -26,6 +27,7 @@
         <button class="btn btn-primary w-100">Scade din stoc</button>
       </div>
     </form>
+    <script src="{{ url_for('static', filename='search-picker.js') }}"></script>
   {% endif %}
   <input class="form-control mb-3" type="search" id="stock-search" autocomplete="off"
          placeholder="Caută după cod sau denumire" aria-label="Caută după cod sau denumire">

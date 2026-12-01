@@ -6,7 +6,7 @@
     <form method="get" class="mb-3">
       <label class="form-label" for="supplier_id">1. Furnizor</label>
       <div class="d-flex gap-2">
-        <select class="form-select" id="supplier_id" name="supplier_id" required data-supplier-picker data-submit>
+        <select class="form-select" id="supplier_id" name="supplier_id" required data-picker="furnizor" data-submit>
           <option value="">alegeți furnizorul</option>
           {% for supplier in suppliers %}
             <option value="{{ supplier.id }}" {{ 'selected' if supplier_id == supplier.id }}>{{ supplier.name }}</option>
@@ -15,7 +15,7 @@
         <noscript><button class="btn btn-outline-primary">Alege</button></noscript>
       </div>
     </form>
-    <script src="{{ url_for('static', filename='supplier-picker.js') }}"></script>
+    <script src="{{ url_for('static', filename='search-picker.js') }}"></script>
 
     {% if supplier_id %}
       <h2 class="h6">2. Comanda</h2>

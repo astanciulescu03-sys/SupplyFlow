@@ -145,6 +145,7 @@ def invoice_detail(invoice_id):
         invoice=invoice,
         amounts={line.id: invoices.line_amounts(line) for line in invoice.lines},
         computed=invoices.computed_totals(invoice.lines),
+        computed_ron=invoices.computed_totals_ron(invoice),
         editable=invoice.status in EDITABLE_STATUSES,
         cancel_request=invoices.open_cancel_request(invoice_id),
         decidable=invoice.status in matching.OPEN_STATUSES,

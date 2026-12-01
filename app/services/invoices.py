@@ -81,6 +81,18 @@ def computed_totals(lines):
     return net, vat, net + vat
 
 
+def computed_totals_ron(invoice):
+    """(net, TVA, total) calculate din linii, în lei, doar pentru afișare. None dacă nu e cazul.
+
+    TVA este diferența dintre total și net, ca rândurile să se adune fără diferențe de un ban.
+    """
+    if invoice.currency == "RON" or invoice.exchange_rate is None:
+        return None
+    net, _, total = computed_totals(invoice.lines)
+    net, total = _money(net * invoice.exchange_rate), _money(total * invoice.exchange_rate)
+    return net, total - net, total
+
+
 def _apply_rate(invoice, rate):
     if rate is None:
         invoice.exchange_rate = invoice.rate_date = invoice.rate_source = invoice.total_ron = None

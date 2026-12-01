@@ -18,7 +18,8 @@
             <form method="post" action="{{ url_for('purchasing.decide', line_id=line.id) }}" class="d-flex gap-2 flex-wrap">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% if not line.product %}
-                <select class="form-select form-select-sm w-auto" name="product_id" aria-label="Produs">
+                <select class="form-select form-select-sm w-auto" name="product_id" aria-label="Produs"
+                        data-picker="produs" data-placeholder="asociați: cod sau denumire">
                   <option value="">asociați un produs</option>
                   {% for product in products %}<option value="{{ product.id }}">{{ product.sku }} - {{ product.name }}</option>{% endfor %}
                 </select>
@@ -34,4 +35,5 @@
       {% endfor %}
     </tbody>
   </table>
+  <script src="{{ url_for('static', filename='search-picker.js') }}"></script>
 {% endblock %}
